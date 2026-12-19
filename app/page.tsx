@@ -115,7 +115,8 @@ export default function Home() {
       if (cleaned.length === 0) return;
 
       const existingUnderstanding = understanding;
-      const canReuse = reuseUnderstanding && existingUnderstanding !== null && status.understand === 'done';
+      const canReuse =
+        reuseUnderstanding && existingUnderstanding !== null && status.understand === 'done' && !resultStale;
 
       const template = overrides?.templateId ?? templateId;
       const language = overrides?.outputLanguage ?? outputLanguage;
@@ -249,6 +250,7 @@ export default function Home() {
       const decoder = new TextDecoder();
       let buffer = '';
       let streamError: string | null = null;
+      let sawMeta = false;
 
       const processLine = (line: string) => {
         const trimmed = line.trim();
@@ -263,6 +265,7 @@ export default function Home() {
           streamError = event.error;
           return;
         }
+        if (event.type === 'meta') sawMeta = true;
         applyStreamEvent(event);
       };
 
@@ -296,6 +299,9 @@ export default function Home() {
       }
 
       if (!isLatest()) return;
+      if (!streamError && !sawMeta) {
+        streamError = 'The connection was interrupted. Please try again.';
+      }
       if (streamError) {
         setStatus((prev) => ({ ...prev, write: 'error' }));
         setPipelineError({ stage: 'write', message: streamError });
@@ -303,27 +309,35 @@ export default function Home() {
         setStatus((prev) => ({ ...prev, write: 'done' }));
       }
     },
-    [turns, understanding, status.understand, templateId, outputLanguage, applyStreamEvent],
+    [
+      turns,
+      understanding,
+      status.understand,
+      templateId,
+      outputLanguage,
+      resultStale,
+      applyStreamEvent,
+    ],
   );
 
   const handleTemplateChange = useCallback(
     (next: TemplateId) => {
       setTemplateId(next);
       if (understanding && status.understand === 'done') {
-        void runPipeline(true, { templateId: next });
+        void runPipeline(!resultStale, { templateId: next });
       }
     },
-    [understanding, status.understand, runPipeline],
+    [understanding, status.understand, resultStale, runPipeline],
   );
 
   const handleOutputLanguageChange = useCallback(
     (next: OutputLanguage) => {
       setOutputLanguage(next);
       if (understanding && status.understand === 'done') {
-        void runPipeline(true, { outputLanguage: next });
+        void runPipeline(!resultStale, { outputLanguage: next });
       }
     },
-    [understanding, status.understand, runPipeline],
+    [understanding, status.understand, resultStale, runPipeline],
   );
 
   const handleLoadSample = useCallback((sample: SampleTranscript) => {
@@ -351,9 +365,9 @@ export default function Home() {
     if (pipelineError?.stage === 'understand') {
       void runPipeline(false);
     } else {
-      void runPipeline(Boolean(understanding));
+      void runPipeline(Boolean(understanding) && !resultStale);
     }
-  }, [pipelineError, understanding, runPipeline]);
+  }, [pipelineError, understanding, resultStale, runPipeline]);
 
   const handlePrint = useCallback(() => {
     setPrintMode(true);

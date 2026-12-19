@@ -209,6 +209,77 @@ describe('Home page', () => {
     expect(calls.filter((c) => c.url === '/api/write')).toHaveLength(2);
   });
 
+  it('refreshes understanding instead of reusing it when the transcript changed after a run', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    const firstTurn = screen.getAllByTestId(/^turn-text-/)[0] as HTMLTextAreaElement;
+    fireEvent.change(firstTurn, { target: { value: 'Changed text' } });
+    expect(screen.getByTestId('stale-notice')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'email' } });
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/write')).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getByTestId('stage-write').getAttribute('data-status')).toBe('done'),
+    );
+
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(2);
+    expect(calls.filter((c) => c.url === '/api/plan')).toHaveLength(2);
+    const secondPlan = calls.filter((c) => c.url === '/api/plan')[1];
+    expect(secondPlan.body.templateId).toBe('email');
+    expect(screen.queryByTestId('stale-notice')).toBeNull();
+  });
+
+  it('treats a write stream ending without meta as an interrupted stream', async () => {
+    standardFetch({ write: () => ndjsonRes([{ type: 'delta', text: '# Partial without meta' }]) });
+    render(<Home />);
+    await loadSampleAndRun();
+
+    await waitFor(() => expect(screen.getByTestId('write-error').textContent).toMatch(/interrupted/i));
+    expect(screen.getByRole('heading', { name: 'Partial without meta' })).toBeTruthy();
+    expect(screen.getByTestId('retry-button')).toBeTruthy();
+  });
+
+  it('reassembles multi-byte UTF-8 and NDJSON lines split across chunks', async () => {
+    const lines = [
+      JSON.stringify({ type: 'delta', text: 'नमस्ते ' }) + '\n',
+      JSON.stringify({ type: 'delta', text: 'world' }) + '\n',
+      JSON.stringify({ type: 'meta', meta: meta('glm-5p3', 500) }) + '\n',
+    ];
+    const bytes = encoder.encode(lines.join(''));
+    const hindiStart = encoder.encode(lines[0].slice(0, lines[0].indexOf('न'))).length;
+    const cuts = [5, hindiStart + 1, bytes.length - 3];
+    const chunks: Uint8Array[] = [];
+    let prev = 0;
+    for (const cut of cuts) {
+      chunks.push(bytes.slice(prev, cut));
+      prev = cut;
+    }
+    chunks.push(bytes.slice(prev));
+
+    standardFetch({
+      write: () =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                for (const chunk of chunks) controller.enqueue(chunk);
+                controller.close();
+              },
+            }),
+            { status: 200 },
+          ),
+        ),
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+
+    await screen.findByText('नमस्ते world');
+    expect(screen.getByText('Document ready in 0.5s')).toBeTruthy();
+  });
+
   it('shows a stale notice after a turn is edited post-run', async () => {
     standardFetch();
     render(<Home />);
