@@ -177,6 +177,48 @@ describe('Home page', () => {
     expect(screen.getByTestId('print-note')).toBeTruthy();
   });
 
+  it('regenerates when the patient language changes after a note exists', async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { patientLanguage: string; regionId: string };
+      const base = okBody(body.regionId);
+      const res = {
+        ...base,
+        result: {
+          ...base.result,
+          patientHandout: { ...base.result.patientHandout, language: body.patientLanguage },
+          chiefComplaint: `Complaint ${body.patientLanguage}`,
+        },
+      };
+      return jsonRes(200, res);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('generate-button'));
+    await screen.findByText('Complaint en');
+
+    fireEvent.change(screen.getByTestId('patient-lang'), { target: { value: 'hi' } });
+    await screen.findByText('Complaint hi');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body)) as { patientLanguage: string };
+    expect(secondBody.patientLanguage).toBe('hi');
+  });
+
+  it('shows a stale notice after the transcript is edited post-generation', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonRes(200, okBody('us'))));
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('generate-button'));
+    await screen.findByText('Body us');
+    expect(screen.queryByTestId('stale-notice')).toBeNull();
+
+    const firstTurn = screen.getAllByTestId(/^turn-text-/)[0] as HTMLTextAreaElement;
+    fireEvent.change(firstTurn, { target: { value: 'Changed text' } });
+    expect(screen.getByTestId('stale-notice')).toBeTruthy();
+  });
+
   it('shows an error banner on API failure and keeps the transcript', async () => {
     vi.stubGlobal(
       'fetch',

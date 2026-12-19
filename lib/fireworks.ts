@@ -1,4 +1,8 @@
 import OpenAI from 'openai';
+import type {
+  ChatCompletionCreateParamsNonStreaming,
+  ChatCompletionMessageParam,
+} from 'openai/resources/chat/completions';
 import { buildMessages } from './prompt';
 import { getRegion } from './regions';
 import { consultResultJsonSchema, consultResultSchema, notesRequestSchema } from './schema';
@@ -28,7 +32,9 @@ const REQUEST_TIMEOUT_MS = 30_000;
 function createDefaultCompleter(apiKey: string, baseURL: string): ChatCompleter {
   const client = new OpenAI({ apiKey, baseURL });
   return (params) =>
-    client.chat.completions.create(params as never, { timeout: REQUEST_TIMEOUT_MS }) as unknown as Promise<ChatCompletionLike>;
+    client.chat.completions.create(params as unknown as ChatCompletionCreateParamsNonStreaming, {
+      timeout: REQUEST_TIMEOUT_MS,
+    }) as unknown as Promise<ChatCompletionLike>;
 }
 
 /** Extract the first balanced JSON object from model text (handles markdown fences and prose). */
@@ -97,9 +103,9 @@ export async function generateConsultNote(
   let lastReason = '';
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const params: Record<string, unknown> = {
+    const sdkParams: ChatCompletionCreateParamsNonStreaming = {
       model,
-      messages,
+      messages: messages as ChatCompletionMessageParam[],
       temperature: 0.2,
       max_tokens: 4096,
       response_format: {
@@ -107,14 +113,14 @@ export async function generateConsultNote(
         json_schema: {
           name: 'consult_note',
           strict: true,
-          schema: consultResultJsonSchema,
+          schema: consultResultJsonSchema as Record<string, unknown>,
         },
       },
     };
 
     let completion: ChatCompletionLike;
     try {
-      completion = await complete(params);
+      completion = await complete(sdkParams as unknown as Record<string, unknown>);
     } catch (error) {
       throw new NoteGenerationError(
         'upstream',
@@ -150,14 +156,15 @@ export async function generateConsultNote(
     } catch (error) {
       lastReason = error instanceof Error ? error.message : String(error);
       if (attempt === 0) {
-        messages = [
-          ...messages,
-          { role: 'assistant', content: raw },
-          {
-            role: 'user',
-            content: `Your previous reply was invalid: ${lastReason}. Reply with ONLY the corrected JSON object.`,
-          },
-        ];
+        const retryMessages: ChatMessage[] = [...messages];
+        if (raw.trim().length > 0) {
+          retryMessages.push({ role: 'assistant', content: raw });
+        }
+        retryMessages.push({
+          role: 'user',
+          content: `Your previous reply was invalid: ${lastReason}. Reply with ONLY the corrected JSON object.`,
+        });
+        messages = retryMessages;
       }
     }
   }

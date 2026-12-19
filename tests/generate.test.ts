@@ -56,7 +56,7 @@ describe('generateConsultNote', () => {
     const out = await generateConsultNote(req, { complete });
     expect(out.result.chiefComplaint).toBe('Fever');
     expect(out.meta).toMatchObject({
-      servedModel: 'glm-5p3'.replace('glm', 'glm'),
+      servedModel: 'glm-5p3',
       regionId: 'india',
       usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150 },
     });
@@ -90,6 +90,22 @@ describe('generateConsultNote', () => {
     expect(secondMessages.at(-2)?.role).toBe('assistant');
     expect(secondMessages.at(-1)?.content).toMatch(/invalid/i);
     expect(out.result.chiefComplaint).toBe('Fever');
+  });
+
+  it('retries on empty content without sending an empty assistant message', async () => {
+    const complete = vi
+      .fn<ChatCompleter>()
+      .mockResolvedValueOnce(reply(''))
+      .mockResolvedValueOnce(reply(JSON.stringify(validResult)));
+    const out = await generateConsultNote(req, { complete });
+    expect(out.result.chiefComplaint).toBe('Fever');
+    const secondMessages = (complete.mock.calls[1][0] as Record<string, any>).messages as {
+      role: string;
+      content: string;
+    }[];
+    expect(secondMessages.some((m) => m.role === 'assistant')).toBe(false);
+    expect(secondMessages.at(-1)?.role).toBe('user');
+    expect(secondMessages.at(-1)?.content).toMatch(/invalid/i);
   });
 
   it('throws invalid_output after two bad replies', async () => {

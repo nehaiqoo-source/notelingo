@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { OutputPane } from '@/components/OutputPane';
+import { PrintNote } from '@/components/PrintNote';
 import { RegionBar, type InputMode } from '@/components/RegionBar';
 import { RoutingReceipt } from '@/components/RoutingReceipt';
 import { SignCard } from '@/components/SignCard';
@@ -44,6 +45,7 @@ export default function Home() {
   const [doctorName, setDoctorName] = useState('');
   const [signed, setSigned] = useState(false);
   const [truncatedNotice, setTruncatedNotice] = useState(false);
+  const [resultStale, setResultStale] = useState(false);
 
   const gateRef = useRef(createRequestGate());
   const listeningRoleRef = useRef<SpeechRole | null>(null);
@@ -58,6 +60,7 @@ export default function Home() {
     const trimmed = text.trim();
     if (!trimmed) return;
     setTurns((prev) => [...prev, { id: `turn-${Date.now()}-${prev.length}`, role, text: trimmed }]);
+    setResultStale(true);
   }, []);
 
   const speech = useSpeechRecognition({
@@ -72,10 +75,12 @@ export default function Home() {
 
   const handleUpdateTurn = useCallback((id: string, text: string) => {
     setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, text } : t)));
+    setResultStale(true);
   }, []);
 
   const handleDeleteTurn = useCallback((id: string) => {
     setTurns((prev) => prev.filter((t) => t.id !== id));
+    setResultStale(true);
   }, []);
 
   const generate = useCallback(
@@ -100,6 +105,7 @@ export default function Home() {
       setResult(null);
       setMeta(null);
       setSigned(false);
+      setResultStale(false);
       setStatus('generating');
       setError(null);
 
@@ -144,11 +150,24 @@ export default function Home() {
       const pack = getRegion(id);
       setRegionId(id);
       setPatientLanguage(pack.defaultPatientLanguage);
+      if (!hasContent(turns)) {
+        setConsultLanguage(pack.defaultConsultLanguage);
+      }
       if (result !== null || status === 'generating') {
         void generate({ regionId: id, patientLanguage: pack.defaultPatientLanguage });
       }
     },
-    [regionId, result, status, generate],
+    [regionId, turns, result, status, generate],
+  );
+
+  const handlePatientLanguageChange = useCallback(
+    (lang: PatientLanguage) => {
+      setPatientLanguage(lang);
+      if (result !== null || status === 'generating') {
+        void generate({ patientLanguage: lang });
+      }
+    },
+    [result, status, generate],
   );
 
   const handleRerenderRegion = useCallback(
@@ -168,6 +187,8 @@ export default function Home() {
     setMeta(null);
     setSigned(false);
     setError(null);
+    setTruncatedNotice(false);
+    setResultStale(false);
     setStatus('idle');
   }, []);
 
@@ -198,7 +219,7 @@ export default function Home() {
             onConsultLanguageChange={(l) => {
               setConsultLanguage(l);
             }}
-            onPatientLanguageChange={setPatientLanguage}
+            onPatientLanguageChange={handlePatientLanguageChange}
             onModeChange={(m) => {
               if (speech.listeningRole) speech.stop();
               setMode(m);
@@ -249,6 +270,15 @@ export default function Home() {
               </p>
             )}
 
+            {resultStale && result && (
+              <p
+                data-testid="stale-notice"
+                className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900"
+              >
+                Transcript changed since this note was generated — press Generate to refresh it.
+              </p>
+            )}
+
             {error && (
               <div
                 data-testid="error-banner"
@@ -293,71 +323,8 @@ export default function Home() {
       </div>
 
       {/* Print-only signed note */}
-      {result && signed && doctorName.trim().length > 0 && status !== 'generating' && meta?.regionId === regionId && (
-        <div data-testid="print-note" className="hidden p-8 print:block">
-          <div className="mb-6 border-b border-slate-300 pb-3">
-            <h1 className="text-xl font-bold">NoteLingo — {region.noteFormatLabel}</h1>
-            <p className="text-sm text-slate-600">
-              {region.flag} {region.label} · {region.privacyLabel} · {new Date(meta?.generatedAt ?? Date.now()).toLocaleString()}
-            </p>
-            <p className="mt-2 text-sm font-semibold">
-              Reviewed &amp; approved by {doctorName.trim() || '—'}
-            </p>
-          </div>
-          <p className="text-sm">
-            <strong>Chief complaint:</strong> {result.chiefComplaint}
-          </p>
-          <div className="mt-4 space-y-3">
-            {result.note.sections.map((s, i) => (
-              <div key={i}>
-                <h2 className="text-sm font-semibold uppercase tracking-wide">{s.heading}</h2>
-                <p className="whitespace-pre-wrap text-sm">{s.body}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide">Prescription</h2>
-            <ul className="mt-1 list-disc pl-5 text-sm">
-              {result.medications.map((m, i) => (
-                <li key={i}>
-                  {m.genericName} {m.dose} — {m.route}, {m.frequency}, {m.duration}
-                  {m.quantity ? `, qty ${m.quantity}` : ''}
-                  {m.refills !== null ? `, refills ${m.refills}` : ''} — {m.instructions}
-                </li>
-              ))}
-            </ul>
-            {result.doctorRegNo && <p className="mt-1 text-xs">{result.doctorRegNo}</p>}
-          </div>
-          <div className="mt-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide">Codes ({result.codes.system})</h2>
-            <ul className="mt-1 list-disc pl-5 text-sm">
-              {result.codes.items.map((c, i) => (
-                <li key={i}>
-                  {c.code} — {c.description} ({c.confidence})
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="mt-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide">
-              Patient handout ({result.patientHandout.language})
-            </h2>
-            <p className="text-sm">{result.patientHandout.summary}</p>
-            <ul className="mt-1 list-disc pl-5 text-sm">
-              {result.patientHandout.medicationInstructions.map((m, i) => (
-                <li key={i}>{m}</li>
-              ))}
-            </ul>
-            <p className="mt-1 text-sm font-medium">Warning signs:</p>
-            <ul className="list-disc pl-5 text-sm">
-              {result.patientHandout.warningSigns.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-            <p className="mt-1 text-sm">Follow-up: {result.patientHandout.followUp}</p>
-          </div>
-          <p className="mt-6 text-xs text-slate-500">{result.disclaimer} Demo only — not medical advice.</p>
-        </div>
+      {result && meta && signed && doctorName.trim().length > 0 && status !== 'generating' && meta.regionId === regionId && (
+        <PrintNote result={result} meta={meta} region={region} doctorName={doctorName} />
       )}
     </div>
   );

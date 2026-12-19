@@ -89,6 +89,40 @@ describe('useSpeechRecognition', () => {
     expect(result.current.listeningRole).toBeNull();
   });
 
+  it('maps network errors to a friendly message', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));
+    act(() => result.current.start('doctor'));
+    act(() => FakeRecognition.instances[0].onerror?.({ error: 'network' }));
+    expect(result.current.error).toMatch(/internet/i);
+    expect(result.current.listeningRole).toBeNull();
+  });
+
+  it('auto-restarts on end while the same role is still active', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));
+    act(() => result.current.start('doctor'));
+    const rec = FakeRecognition.instances[0];
+    expect(rec.start).toHaveBeenCalledTimes(1);
+    act(() => rec.onend?.());
+    expect(rec.start).toHaveBeenCalledTimes(2);
+    expect(result.current.listeningRole).toBe('doctor');
+  });
+
+  it('restarts with the new language when lang changes while listening', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { result, rerender } = renderHook(
+      ({ lang }: { lang: string }) => useSpeechRecognition({ lang, onFinal: vi.fn() }),
+      { initialProps: { lang: 'en-US' } },
+    );
+    act(() => result.current.start('doctor'));
+    expect(FakeRecognition.instances[0].lang).toBe('en-US');
+    rerender({ lang: 'hi-IN' });
+    expect(FakeRecognition.instances).toHaveLength(2);
+    expect(FakeRecognition.instances[1].lang).toBe('hi-IN');
+    expect(result.current.listeningRole).toBe('doctor');
+  });
+
   it('switching role stops the old instance and starts a new one', () => {
     (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
     const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));

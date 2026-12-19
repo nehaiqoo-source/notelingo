@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { SAMPLE_CONSULTS } from '@/lib/samples';
 import { parsePastedTranscript } from '@/lib/transcript';
 import type { SampleConsult, Turn, TurnRole } from '@/lib/types';
@@ -51,11 +52,24 @@ export function TranscriptPane({
   onLoadSample,
   onPasteChange,
 }: TranscriptPaneProps) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!listeningRole) return;
+    const id = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [listeningRole]);
+
   const addPasted = () => {
     for (const t of parsePastedTranscript(pasteText)) {
       onAddTurn({ role: t.role, text: t.text });
     }
+    onPasteChange('');
   };
+
+  const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+  const ss = String(elapsedSeconds % 60).padStart(2, '0');
+  const showTimer = listeningRole !== null || elapsedSeconds > 0;
 
   return (
     <section className="flex h-full flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -93,6 +107,12 @@ export function TranscriptPane({
               );
             })}
           </div>
+
+          {showTimer && (
+            <p data-testid="consult-timer" className="text-xs font-medium text-slate-500">
+              ⏱ {mm}:{ss}
+            </p>
+          )}
 
           {micError && (
             <p data-testid="mic-error" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">

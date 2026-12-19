@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OutputPane } from '@/components/OutputPane';
 import { RoutingReceipt } from '@/components/RoutingReceipt';
@@ -135,6 +135,49 @@ describe('OutputPane', () => {
     unmount();
     render(<OutputPane result={null} meta={null} status="generating" region={REGIONS.us} onRerenderRegion={vi.fn()} />);
     expect(screen.getByTestId('output-skeleton')).toBeTruthy();
+  });
+
+  it('hides quantity columns and billing hints for regions that do not use them even if the model returned them', () => {
+    const usShapeForIndia = baseResult({
+      medications: [
+        {
+          genericName: 'paracetamol',
+          dose: '500mg',
+          route: 'oral',
+          frequency: 'TDS',
+          duration: '3 days',
+          quantity: '15 tablets',
+          refills: 1,
+          instructions: 'खाने के बाद',
+        },
+      ],
+      codes: {
+        system: 'ICD-10',
+        items: [{ code: 'R50.9', description: 'Fever', confidence: 'high' }],
+        billingHints: ['99213'],
+      },
+    });
+    render(
+      <OutputPane result={usShapeForIndia} meta={meta} status="idle" region={REGIONS.india} onRerenderRegion={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByTestId('tab-rx'));
+    expect(screen.queryByText('Quantity')).toBeNull();
+    fireEvent.click(screen.getByTestId('tab-codes'));
+    expect(screen.queryByText(/99213/)).toBeNull();
+  });
+
+  it('shows a live timer while generating', () => {
+    vi.useFakeTimers();
+    try {
+      render(<OutputPane result={null} meta={null} status="generating" region={REGIONS.us} onRerenderRegion={vi.fn()} />);
+      expect(screen.getByTestId('output-skeleton').textContent).toMatch(/0s/);
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.getByTestId('output-skeleton').textContent).toMatch(/3s/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('re-render flag buttons call onRerenderRegion', () => {

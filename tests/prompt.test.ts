@@ -39,6 +39,20 @@ describe('buildMessages', () => {
     expect(sys).toMatch(/German/);
   });
 
+  it('injects the region disclaimer and explicit CPT/quantity rules', () => {
+    const usSys = buildMessages({ turns, region: REGIONS.us, consultLanguage: 'en-US', patientLanguage: 'en' })[0].content;
+    expect(usSys).toContain(REGIONS.us.disclaimer);
+    expect(usSys).toMatch(/include CPT billing hints/i);
+    expect(usSys).toMatch(/include quantity and refills/i);
+
+    const indiaSys = buildMessages({ turns, region: REGIONS.india, consultLanguage: 'hi-IN', patientLanguage: 'hi' })[0].content;
+    expect(indiaSys).toMatch(/set quantity and refills to null/i);
+    expect(indiaSys).toContain(REGIONS.india.disclaimer);
+
+    const deSys = buildMessages({ turns, region: REGIONS.germany, consultLanguage: 'de-DE', patientLanguage: 'de' })[0].content;
+    expect(deSys).toContain(REGIONS.germany.disclaimer);
+  });
+
   it('includes no-invention and JSON-only guardrails', () => {
     const sys = buildMessages({ turns, region: REGIONS.brazil, consultLanguage: 'pt-BR', patientLanguage: 'pt' })[0].content;
     expect(sys).toMatch(/only.*JSON|JSON only/i);

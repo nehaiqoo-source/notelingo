@@ -49,11 +49,19 @@ export function buildMessages(input: BuildMessagesInput): ChatMessage[] {
     'SCHEMA FIELDS:',
     '- patient: { name, age, sex } — nullable strings.',
     `- note.format: "${region.noteFormatLabel}". note.sections: ordered array of { heading, body } using these headings in order: ${region.sectionHeadings.join(', ')}.`,
-    `- codes.system: "${region.codeSystem}". codes.items: up to 6 suggested codes { code, description, confidence } with confidence high|medium|low. codes.billingHints: array of strings (CPT hints only if allowed above, otherwise empty).`,
-    `- medications: array of { genericName, dose, route, frequency, duration, quantity, refills, instructions }. Set quantity and refills to null unless the region guidance above says to include them.`,
+    `- codes.system: "${region.codeSystem}". codes.items: up to 6 suggested codes { code, description, confidence } with confidence high|medium|low. codes.billingHints: ${
+      region.includeCptHints
+        ? 'include CPT billing hints where reasonable.'
+        : 'do not include CPT billing hints; set codes.billingHints to an empty array.'
+    }`,
+    `- medications: array of { genericName, dose, route, frequency, duration, quantity, refills, instructions }. ${
+      region.rxShowsQuantity
+        ? 'Include quantity and refills for every medication.'
+        : 'Set quantity and refills to null for every medication.'
+    }`,
     `- doctorRegNo: ${region.doctorRegNoPlaceholder ? `"${region.doctorRegNoPlaceholder}"` : 'null'}.`,
     `- patientHandout: { language: "${patientLanguage}", summary, medicationInstructions[], warningSigns[], followUp } in ${patient}.`,
-    '- redFlags: array of strings for the doctor to verify. followUp: string. disclaimer: a short sentence in the clinical language that includes the local equivalent of "not medical advice".',
+    `- redFlags: array of strings for the doctor to verify. followUp: string. disclaimer: use exactly this text: "${region.disclaimer}"`,
   ].join('\n');
 
   const user = [

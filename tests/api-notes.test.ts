@@ -78,6 +78,21 @@ describe('POST /api/notes', () => {
     expect((await res.json()).error).toMatch(/invalid note/i);
   });
 
+  it('returns 400 with details array for an invalid region', async () => {
+    const res = await post({ ...body, regionId: 'mars' });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(Array.isArray(data.details)).toBe(true);
+    expect(data.details.length).toBeGreaterThan(0);
+  });
+
+  it('returns 500 for unexpected errors', async () => {
+    generate.mockRejectedValue(new Error('kaboom'));
+    const res = await post(body);
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toMatch(/unexpected/i);
+  });
+
   it('maps upstream to 502', async () => {
     generate.mockRejectedValue(new NoteGenerationError('upstream'));
     const res = await post(body);

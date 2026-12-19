@@ -25,8 +25,9 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie t
 3. **Output tabs** — Note · Prescription · Codes · Patient Handout (written in the selected patient language, even if the consult was in another language).
 4. **Worldwide re-render** — switch flags and the same transcript is reformatted for another country without re-recording.
 5. **Routing Receipt** — every generation shows which model served the turn, total latency, tokens, region and a **Served via Nexus Auto** badge.
-6. **Doctor sign-off gate** — Export / Print stays disabled until “I have reviewed this note” is checked and a doctor name is entered.
-7. **Fallbacks for demo day** — paste a transcript (`Doctor:` / `Patient:` prefixes) or load one of three bundled sample consults (English US, Hindi/Hinglish India, Portuguese Brazil).
+6. **Doctor sign-off gate** — Export / Print stays disabled until “I have reviewed this note” is checked and a doctor name is entered. The print view uses the region's localized labels and includes vitals, red flags, follow-up and disclaimer.
+7. **Timers & freshness cues** — a consult timer runs while the mic is listening, a live timer ticks during generation, and editing the transcript or changing the patient language after a note exists prompts a refresh (patient-language changes regenerate automatically).
+8. **Fallbacks for demo day** — paste a transcript (`Doctor:` / `Patient:` prefixes) or load one of three bundled sample consults (English US, Hindi/Hinglish India, Portuguese Brazil).
 
 ## Screenshots
 
@@ -55,7 +56,7 @@ npm run dev
 ### Tests & build
 
 ```bash
-npm test        # Vitest: 61 tests (unit, API route, hook and component tests)
+npm test        # Vitest: 83 tests (unit, API route, hook and component tests)
 npm run build   # production build
 ```
 

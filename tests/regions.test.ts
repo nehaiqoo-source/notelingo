@@ -52,6 +52,24 @@ describe('region packs', () => {
     }
   });
 
+  it('every pack has complete print labels', () => {
+    for (const r of REGION_LIST) {
+      for (const k of [
+        'chiefComplaint',
+        'vitals',
+        'prescription',
+        'codes',
+        'patientHandout',
+        'warningSigns',
+        'followUp',
+        'doctorVerify',
+        'reviewedBy',
+      ] as const) {
+        expect(r.printLabels[k].trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('getRegion returns the pack', () => {
     expect(getRegion('india').country).toBe('India');
   });

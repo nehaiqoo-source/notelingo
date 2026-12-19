@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TranscriptPane, type TranscriptPaneProps } from '@/components/TranscriptPane';
 
@@ -41,16 +41,35 @@ describe('TranscriptPane', () => {
     expect(screen.getAllByText(/Patient/).length).toBeGreaterThan(0);
   });
 
-  it('parses pasted transcript and emits role-tagged turns', () => {
+  it('parses pasted transcript, emits role-tagged turns and clears the textarea', () => {
     const onAddTurn = vi.fn();
+    const onPasteChange = vi.fn();
     render(
       <TranscriptPane
-        {...baseProps({ mode: 'paste', pasteText: 'Doctor: fever\nPatient: 2 days', onAddTurn })}
+        {...baseProps({ mode: 'paste', pasteText: 'Doctor: fever\nPatient: 2 days', onAddTurn, onPasteChange })}
       />,
     );
     fireEvent.click(screen.getByTestId('add-pasted'));
     expect(onAddTurn).toHaveBeenCalledWith({ role: 'doctor', text: 'fever' });
     expect(onAddTurn).toHaveBeenCalledWith({ role: 'patient', text: '2 days' });
+    expect(onPasteChange).toHaveBeenCalledWith('');
+  });
+
+  it('shows a consult timer while the mic is listening', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<TranscriptPane {...baseProps({ listeningRole: null })} />);
+      expect(screen.queryByTestId('consult-timer')).toBeNull();
+      rerender(<TranscriptPane {...baseProps({ listeningRole: 'doctor' })} />);
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.getByTestId('consult-timer').textContent).toMatch(/00:02/);
+      rerender(<TranscriptPane {...baseProps({ listeningRole: null })} />);
+      expect(screen.getByTestId('consult-timer').textContent).toMatch(/00:02/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the mic error banner', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { REGION_LIST } from '@/lib/regions';
 import type { ConsultResult, NotesMeta, RegionId, RegionPack } from '@/lib/types';
 
@@ -29,10 +29,21 @@ const CONFIDENCE_STYLE: Record<string, string> = {
 
 export function OutputPane({ result, meta, status, region, onRerenderRegion }: OutputPaneProps) {
   const [tab, setTab] = useState<Tab>('note');
+  const [genSeconds, setGenSeconds] = useState(0);
 
-  const showQty = Boolean(
-    result?.medications.some((m) => m.quantity !== null || m.refills !== null),
-  );
+  useEffect(() => {
+    if (status !== 'generating') {
+      setGenSeconds(0);
+      return;
+    }
+    setGenSeconds(0);
+    const id = setInterval(() => setGenSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [status]);
+
+  const showQty =
+    region.rxShowsQuantity &&
+    Boolean(result?.medications.some((m) => m.quantity !== null || m.refills !== null));
 
   return (
     <section
@@ -70,7 +81,7 @@ export function OutputPane({ result, meta, status, region, onRerenderRegion }: O
           <div className="h-8 w-40 rounded-lg bg-slate-200" />
           <div className="h-24 rounded-xl bg-slate-100" />
           <div className="h-24 rounded-xl bg-slate-100" />
-          <p className="text-sm text-slate-500">Drafting the note with Nexus Auto…</p>
+          <p className="text-sm text-slate-500">Drafting the note with Nexus Auto… {genSeconds}s</p>
         </div>
       )}
 
@@ -223,7 +234,7 @@ export function OutputPane({ result, meta, status, region, onRerenderRegion }: O
                     ))}
                   </ul>
                 )}
-                {result.codes.billingHints.length > 0 && (
+                {region.includeCptHints && result.codes.billingHints.length > 0 && (
                   <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-sky-700">CPT billing hints</h4>
                     <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-sky-900">

@@ -74,6 +74,18 @@ export interface NotesResponse {
   meta: NotesMeta;
 }
 
+export interface PrintLabels {
+  chiefComplaint: string;
+  vitals: string;
+  prescription: string;
+  codes: string;
+  patientHandout: string;
+  warningSigns: string;
+  followUp: string;
+  doctorVerify: string;
+  reviewedBy: string;
+}
+
 export interface RegionPack {
   id: RegionId;
   country: string;
@@ -91,6 +103,7 @@ export interface RegionPack {
   privacyLabel: string;
   disclaimer: string;
   promptGuidance: string;
+  printLabels: PrintLabels;
 }
 
 export interface SampleConsult {
