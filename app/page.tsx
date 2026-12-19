@@ -97,6 +97,9 @@ export default function Home() {
       const cLang = overrides?.consultLanguage ?? consultLanguage;
 
       const requestId = gateRef.current.next();
+      setResult(null);
+      setMeta(null);
+      setSigned(false);
       setStatus('generating');
       setError(null);
 
@@ -137,14 +140,15 @@ export default function Home() {
 
   const handleRegionChange = useCallback(
     (id: RegionId) => {
+      if (id === regionId) return;
       const pack = getRegion(id);
       setRegionId(id);
       setPatientLanguage(pack.defaultPatientLanguage);
-      if (hasContent(turns)) {
+      if (result !== null || status === 'generating') {
         void generate({ regionId: id, patientLanguage: pack.defaultPatientLanguage });
       }
     },
-    [turns, generate],
+    [regionId, result, status, generate],
   );
 
   const handleRerenderRegion = useCallback(
@@ -289,8 +293,8 @@ export default function Home() {
       </div>
 
       {/* Print-only signed note */}
-      {result && signed && (
-        <div className="hidden p-8 print:block">
+      {result && signed && doctorName.trim().length > 0 && status !== 'generating' && meta?.regionId === regionId && (
+        <div data-testid="print-note" className="hidden p-8 print:block">
           <div className="mb-6 border-b border-slate-300 pb-3">
             <h1 className="text-xl font-bold">NoteLingo — {region.noteFormatLabel}</h1>
             <p className="text-sm text-slate-600">

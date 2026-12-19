@@ -130,15 +130,16 @@ export function useSpeechRecognition({
         if (code === 'no-speech' || code === 'aborted') return;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           setError('Microphone permission was denied. Allow mic access or use Paste Transcript.');
-          halt();
-          return;
-        }
-        if (code === 'network') {
+        } else if (code === 'network') {
           setError('Speech recognition needs an internet connection. Try Paste Transcript.');
-          halt();
-          return;
+        } else if (code === 'audio-capture') {
+          setError('No microphone was found or it is busy. Check your microphone or use Paste Transcript.');
+        } else if (code === 'language-not-supported') {
+          setError('Speech recognition does not support the selected language. Try another language or use Paste Transcript.');
+        } else {
+          setError(`Speech recognition error: ${code}`);
         }
-        setError(`Speech recognition error: ${code}`);
+        halt();
       };
 
       rec.onend = () => {
@@ -158,7 +159,8 @@ export function useSpeechRecognition({
       try {
         rec.start();
       } catch {
-        // ignore
+        setError('Could not start speech recognition. Check your microphone or use Paste Transcript.');
+        halt();
       }
     },
     [halt],

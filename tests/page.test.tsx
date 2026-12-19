@@ -85,6 +85,98 @@ describe('Home page', () => {
     expect(screen.queryByText('Body india')).toBeNull();
   });
 
+  it('clears stale output and sign-off when a region switch fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => jsonRes(200, okBody('us')))
+      .mockImplementationOnce(() =>
+        jsonRes(502, { error: 'The model service is unavailable. Please try again.' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('generate-button'));
+    await screen.findByText('Body us');
+
+    fireEvent.click(screen.getByTestId('sign-checkbox'));
+    fireEvent.change(screen.getByTestId('doctor-name'), { target: { value: 'Dr. Rao' } });
+    expect(screen.getByTestId('print-note')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('rerender-india'));
+    await waitFor(() => expect(screen.getByTestId('error-banner').textContent).toMatch(/unavailable/i));
+    expect(screen.queryByText('Body us')).toBeNull();
+    expect(screen.queryByTestId('print-note')).toBeNull();
+    expect(screen.queryByText('Served via Nexus Auto')).toBeNull();
+    expect((screen.getByTestId('sign-checkbox') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('hides previous output while a new generation is in flight', async () => {
+    let resolveIndia: ((v: Response) => void) | null = null;
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { regionId: string };
+      if (body.regionId === 'india') {
+        return new Promise<Response>((resolve) => {
+          resolveIndia = resolve;
+        });
+      }
+      return jsonRes(200, okBody(body.regionId));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('generate-button'));
+    await screen.findByText('Body us');
+
+    fireEvent.click(screen.getByTestId('rerender-india'));
+    expect(screen.getByTestId('output-skeleton')).toBeTruthy();
+    expect(screen.queryByText('Body us')).toBeNull();
+    expect(screen.queryByText('Served via Nexus Auto')).toBeNull();
+
+    await act(async () => {
+      resolveIndia?.(await jsonRes(200, okBody('india')));
+    });
+    await screen.findByText('Body india');
+  });
+
+  it('does not call the API when switching region before any note exists', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('region-india'));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((screen.getByTestId('patient-lang') as HTMLSelectElement).value).toBe('hi');
+  });
+
+  it('keeps a patient-language override when the active region is clicked again', () => {
+    const fetchMock = vi.fn(() => jsonRes(200, okBody('us')));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.change(screen.getByTestId('patient-lang'), { target: { value: 'hi' } });
+    fireEvent.click(screen.getByTestId('region-us'));
+    expect((screen.getByTestId('patient-lang') as HTMLSelectElement).value).toBe('hi');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('renders the print-only note only after signing with a doctor name', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonRes(200, okBody('us'))));
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-us-hypertension'));
+    fireEvent.click(screen.getByTestId('generate-button'));
+    await screen.findByText('Body us');
+
+    fireEvent.click(screen.getByTestId('sign-checkbox'));
+    expect(screen.queryByTestId('print-note')).toBeNull();
+    fireEvent.change(screen.getByTestId('doctor-name'), { target: { value: 'Dr. Rao' } });
+    expect(screen.getByTestId('print-note')).toBeTruthy();
+  });
+
   it('shows an error banner on API failure and keeps the transcript', async () => {
     vi.stubGlobal(
       'fetch',

@@ -62,6 +62,33 @@ describe('useSpeechRecognition', () => {
     expect(result.current.error).toMatch(/permission/i);
   });
 
+  it('stops on fatal audio-capture error and does not restart on end', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));
+    act(() => result.current.start('doctor'));
+    const rec = FakeRecognition.instances[0];
+    act(() => rec.onerror?.({ error: 'audio-capture' }));
+    expect(result.current.error).toMatch(/microphone/i);
+    expect(result.current.listeningRole).toBeNull();
+    rec.start.mockClear();
+    act(() => rec.onend?.());
+    expect(rec.start).not.toHaveBeenCalled();
+    expect(FakeRecognition.instances).toHaveLength(1);
+  });
+
+  it('reports an error if recognition.start throws', () => {
+    class ThrowingRecognition extends FakeRecognition {
+      start = vi.fn(() => {
+        throw new Error('boom');
+      });
+    }
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = ThrowingRecognition;
+    const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));
+    act(() => result.current.start('doctor'));
+    expect(result.current.error).toMatch(/could not start/i);
+    expect(result.current.listeningRole).toBeNull();
+  });
+
   it('switching role stops the old instance and starts a new one', () => {
     (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
     const { result } = renderHook(() => useSpeechRecognition({ lang: 'en-US', onFinal: vi.fn() }));
