@@ -10,6 +10,9 @@ export default defineConfig({
       '@': rootDir,
     },
   },
+  oxc: {
+    jsx: 'react-jsx',
+  },
   test: {
     environment: 'node',
   },
