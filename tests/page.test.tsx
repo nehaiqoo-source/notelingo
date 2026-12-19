@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Home from '@/app/page';
+import type { Plan, StageMeta, Understanding } from '@/lib/types';
+
+const understanding: Understanding = {
+  languageName: 'English',
+  languageCode: 'en',
+  intent: 'meeting',
+  summary: 'Team fixed the launch date.',
+  topics: ['launch'],
+  keyPoints: ['Launch Dec 28'],
+  people: [{ name: 'Priya', role: null }],
+  decisions: ['Launch on Dec 28'],
+  actionItems: [{ task: 'Finalize pricing', owner: 'Priya', due: 'Tuesday' }],
+  questions: [],
+  tone: 'collaborative',
+};
+
+const plan: Plan = {
+  title: 'Launch Meeting Minutes',
+  documentType: 'Meeting minutes',
+  audience: 'Team',
+  language: 'English',
+  tone: 'professional',
+  outline: [{ heading: 'Decisions', points: ['Launch Dec 28'] }],
+};
+
+const meta = (model: string, latencyMs = 800): StageMeta => ({
+  servedModel: model,
+  latencyMs,
+  usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150 },
+});
+
+const jsonRes = (status: number, body: unknown) =>
+  Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  } as Response);
+
+const encoder = new TextEncoder();
+const ndjsonRes = (events: unknown[]) => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const event of events) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      controller.close();
+    },
+  });
+  return Promise.resolve(new Response(stream, { status: 200 }));
+};
+
+function standardFetch(overrides?: { write?: () => Promise<Response> }) {
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    calls.push({ url: String(url), body });
+    if (String(url).includes('/api/understand')) {
+      return jsonRes(200, { understanding, meta: meta('deepseek-ultrafast', 900) });
+    }
+    if (String(url).includes('/api/plan')) {
+      return jsonRes(200, { plan, meta: meta('glm-5p3', 700) });
+    }
+    if (String(url).includes('/api/write')) {
+      if (overrides?.write) return overrides.write();
+      return ndjsonRes([
+        { type: 'delta', text: '# Launch Minutes\n\n' },
+        { type: 'delta', text: 'Document body sentence.' },
+        { type: 'meta', meta: meta('glm-5p3', 1200) },
+      ]);
+    }
+    return jsonRes(404, { error: 'not found' });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return { fetchMock, calls };
+}
+
+async function loadSampleAndRun() {
+  fireEvent.click(screen.getByTestId('mode-samples'));
+  fireEvent.click(screen.getByTestId('load-en-product-meeting'));
+  fireEvent.click(screen.getByTestId('run-button'));
+}
+
+describe('Home page', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(cleanup);
+
+  it('disables the run button on empty transcript and enables after loading a sample', () => {
+    render(<Home />);
+    expect((screen.getByTestId('run-button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-en-product-meeting'));
+    expect((screen.getByTestId('run-button') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('runs understand, plan and write in order and shows every stage output', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+
+    await screen.findByText('Document body sentence.');
+    expect(calls.map((c) => c.url)).toEqual(['/api/understand', '/api/plan', '/api/write']);
+    expect(screen.getByTestId('understanding-summary').textContent).toContain('launch date');
+    expect(screen.getByTestId('plan-title').textContent).toBe('Launch Meeting Minutes');
+    expect(screen.getByTestId('routing-receipt')).toBeTruthy();
+    expect(screen.getByText('Document ready in 1.2s')).toBeTruthy();
+  });
+
+  it('changing template after a run reuses understanding and only calls plan and write', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'email' } });
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/write')).toHaveLength(2));
+
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
+    expect(calls.filter((c) => c.url === '/api/plan')).toHaveLength(2);
+    const secondPlan = calls.filter((c) => c.url === '/api/plan')[1];
+    expect(secondPlan.body.templateId).toBe('email');
+    expect(secondPlan.body.understanding).toMatchObject({ intent: 'meeting' });
+  });
+
+  it('changing output language after a run regenerates with the new language', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    fireEvent.change(screen.getByTestId('output-language-select'), { target: { value: 'hi' } });
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/plan')).toHaveLength(2));
+    const secondPlan = calls.filter((c) => c.url === '/api/plan')[1];
+    expect(secondPlan.body.outputLanguage).toBe('hi');
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
+  });
+
+  it('ignores stale stream output after a newer run starts', async () => {
+    let firstWriteController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    let writeCount = 0;
+    standardFetch({
+      write: () => {
+        writeCount += 1;
+        if (writeCount === 1) {
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              firstWriteController = controller;
+            },
+          });
+          return Promise.resolve(new Response(stream, { status: 200 }));
+        }
+        return ndjsonRes([
+          { type: 'delta', text: 'Second run document.' },
+          { type: 'meta', meta: meta('glm-5p3', 600) },
+        ]);
+      },
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+    await waitFor(() => expect(firstWriteController).not.toBeNull());
+
+    fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'actions' } });
+    await screen.findByText('Second run document.');
+
+    await act(async () => {
+      firstWriteController?.enqueue(encoder.encode(JSON.stringify({ type: 'delta', text: 'Old run document.' }) + '\n'));
+      firstWriteController?.enqueue(
+        encoder.encode(JSON.stringify({ type: 'meta', meta: meta('old-model', 9999) }) + '\n'),
+      );
+      firstWriteController?.close();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('Second run document.')).toBeTruthy();
+    expect(screen.queryByText('Old run document.')).toBeNull();
+    expect(screen.queryByText('old-model')).toBeNull();
+  });
+
+  it('shows a write error with retry, keeps partial text and retries plan+write', async () => {
+    let writeCount = 0;
+    const { calls } = standardFetch({
+      write: () => {
+        writeCount += 1;
+        if (writeCount === 1) {
+          return ndjsonRes([
+            { type: 'delta', text: '# Partial heading' },
+            { type: 'error', error: 'The model service is unavailable. Please try again.' },
+          ]);
+        }
+        return ndjsonRes([
+          { type: 'delta', text: '# Recovered document' },
+          { type: 'meta', meta: meta('glm-5p3', 500) },
+        ]);
+      },
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+
+    await waitFor(() => expect(screen.getByTestId('write-error').textContent).toMatch(/unavailable/i));
+    expect(screen.getByRole('heading', { name: 'Partial heading' })).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('retry-button'));
+    await screen.findByRole('heading', { name: 'Recovered document' });
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
+    expect(calls.filter((c) => c.url === '/api/plan')).toHaveLength(2);
+    expect(calls.filter((c) => c.url === '/api/write')).toHaveLength(2);
+  });
+
+  it('shows a stale notice after a turn is edited post-run', async () => {
+    standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+    expect(screen.queryByTestId('stale-notice')).toBeNull();
+
+    const firstTurn = screen.getAllByTestId(/^turn-text-/)[0] as HTMLTextAreaElement;
+    fireEvent.change(firstTurn, { target: { value: 'Changed text' } });
+    expect(screen.getByTestId('stale-notice')).toBeTruthy();
+  });
+});
