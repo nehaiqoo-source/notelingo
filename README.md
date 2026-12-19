@@ -1,37 +1,32 @@
-# NoteLingo — Worldwide AI Clinic Scribe
+# NoteLingo — Speak anything. Watch it understand. Get something great.
 
-**The AI scribe that speaks every clinic's language.**
+A **universal voice → document workspace**. Speak naturally in any language — a meeting, a lecture, an interview, a client call, an idea — and watch the app work in front of you through a visible 4-stage pipeline:
 
-Doctors everywhere lose hours after every consultation writing notes, prescriptions and patient instructions by hand. Existing AI scribes focus mainly on English-speaking, high-income markets. NoteLingo is worldwide by design: a live consultation in **any** language becomes country-correct clinical output — notes, prescriptions, codes and patient handouts — in seconds, powered by **Fireworks Nexus Auto**.
+**Capture → Understand → Plan → Write**
 
-Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie track · Open-weight only.
+Not just transcription. NoteLingo *understands* what was said (language, intent, topics, people, decisions, action items, open questions, tone), *plans* the document, then *writes* a polished markdown document token-by-token — copy it, download it, or print it.
 
-> **Demo only — not medical advice.** Every note must be reviewed and signed by the doctor. Transcripts are sent to Fireworks for processing and are not stored by this app.
+Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie track · Open-weight only · powered by **Fireworks Nexus Auto** (`model: "auto"`).
+
+> **Demo only — AI can make mistakes. Review before sharing.** Transcripts are sent to Fireworks for processing and are not stored by this app.
 
 ---
 
 ## What it does
 
-1. **Live mic consultation** — tap “Doctor speaks” / “Patient speaks”; the browser transcribes live (Chrome/Edge Web Speech API) in English, Hindi, Spanish, Portuguese or German.
-2. **One click → country-correct output** for four region packs:
-
-| Region | Note format | Clinical language | Code system | Rx layout | Default patient handout |
-|---|---|---|---|---|---|
-| 🇺🇸 US | SOAP | English | ICD-10 + CPT billing hints | Standard US Rx (qty + refills) | English |
-| 🇮🇳 India | NMC-style consultation record | English | ICD-10 | Rx with generic-name emphasis + doctor reg. no. placeholder | Hindi |
-| 🇧🇷 Brazil | Consulta médica | Brazilian Portuguese | CID-10 | Receituário | Portuguese |
-| 🇩🇪 Germany | Arztbrief | German | ICD-10-GM | Privatrezept-style | German |
-
-3. **Output tabs** — Note · Prescription · Codes · Patient Handout (written in the selected patient language, even if the consult was in another language).
-4. **Worldwide re-render** — switch flags and the same transcript is reformatted for another country without re-recording.
-5. **Routing Receipt** — every generation shows which model served the turn, total latency, tokens, region and a **Served via Nexus Auto** badge.
-6. **Doctor sign-off gate** — Export / Print stays disabled until “I have reviewed this note” is checked and a doctor name is entered. The print view uses the region's localized labels and includes vitals, red flags, follow-up and disclaimer.
-7. **Timers & freshness cues** — a consult timer runs while the mic is listening, a live timer ticks during generation, and editing the transcript or changing the patient language after a note exists prompts a refresh (patient-language changes regenerate automatically).
-8. **Fallbacks for demo day** — paste a transcript (`Doctor:` / `Patient:` prefixes) or load one of three bundled sample consults (English US, Hindi/Hinglish India, Portuguese Brazil).
+1. **Capture** — live mic with **Speaker A / Speaker B** buttons, live interim text and consult timer (Chrome/Edge Web Speech API). Fallbacks: paste a transcript (`Name:` prefixes supported) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
+2. **Understand** — Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task / owner / due), open questions, tone. Shown as live cards.
+3. **Plan** — a document plan: title, document type, audience, output language, tone and outline.
+4. **Write** — the final polished markdown document streams in **token-by-token** with a live cursor, speed chip, and **Copy / Download .md / Print** actions.
+5. **Templates** — Auto, Meeting minutes, Action items, Lecture notes, Interview summary, Email draft, Clean notes.
+6. **Output languages** — Auto (match speech), English, Hindi, Hinglish, Spanish, Portuguese, German, French. Speak Hindi/Hinglish → get an English document (or any other language).
+7. **Rewrite with understanding reused** — changing the template or output language after a run skips Understand and re-runs only Plan + Write.
+8. **Routing Receipt** — per-stage served model, latency and tokens + totals, with a **Served via Nexus Auto** badge.
+9. **Reliability** — stale-request gate (old runs never overwrite newer ones), one retry on invalid structured output, friendly error + Retry per stage, stale-transcript notice after edits.
 
 ## Screenshots
 
-_Add screenshots of the live transcript, generated note tabs and routing receipt here before submitting._
+_Add screenshots of the live transcript, Understanding cards, Plan outline, streaming document and Routing Receipt here before submitting._
 
 ## Quickstart
 
@@ -56,7 +51,7 @@ npm run dev
 ### Tests & build
 
 ```bash
-npm test        # Vitest: 83 tests (unit, API route, hook and component tests)
+npm test        # Vitest: 87 tests (unit, API routes, hook and component tests)
 npm run build   # production build
 ```
 
@@ -64,41 +59,48 @@ npm run build   # production build
 
 ```
 Browser (Chrome/Edge)
-  ├─ Web Speech API (webkitSpeechRecognition) → live role-tagged transcript
-  ├─ Paste parser / 3 sample consults (fallbacks)
+  ├─ Web Speech API → live speaker-tagged transcript (Speaker A / Speaker B)
+  ├─ Paste parser (Name: prefixes) / 3 generic sample transcripts
   └─ React state only — no storage, no cookies, no database
-          │  POST /api/notes { turns, regionId, consultLanguage, patientLanguage }
+          │  1) POST /api/understand  { turns }
+          │  2) POST /api/plan        { turns, understanding, templateId, outputLanguage }
+          │  3) POST /api/write       { turns, understanding, plan, templateId, outputLanguage }
+          ▼        (NDJSON stream: delta… delta, meta)
+Next.js route handlers (server)
+  ├─ zod validation → prompt builders (lib/prompts.ts) → template packs (lib/templates.ts)
+  ├─ Fireworks chat.completions.create({ model: "auto" })
+  │    • understand / plan: temperature 0.2, strict json_schema, one retry on invalid output
+  │    • write: temperature 0.4, stream: true (stream_options.include_usage)
+  └─ returns { understanding|plan, meta } and NDJSON write events
           ▼
-Next.js route handler (server)
-  ├─ zod validation → region pack → region-aware prompt builder
-  ├─ Fireworks chat.completions.create({ model: "auto", temperature: 0.2,
-  │     response_format: json_schema strict "consult_note" })
-  ├─ JSON extraction + zod validation; one retry with validation feedback
-  └─ returns { result, meta: { servedModel, latencyMs, usage, regionId, generatedAt } }
-          ▼
-Output tabs + Routing Receipt + SignCard (print/export gate)
+Visible pipeline: Capture → Understand → Plan → Write (streaming markdown) + Routing Receipt
 ```
 
 Key files:
 
-- `lib/regions/*.ts` — region packs as plain data (adding a country = adding an object)
-- `lib/schema.ts` — zod schemas + strict JSON schema sent to Fireworks structured outputs
-- `lib/prompt.ts` — guardrails (never invent vitals/meds/dosages, generic drug names only, JSON only) + language rules
-- `lib/fireworks.ts` — Fireworks call, JSON-fence extraction, retry-once, routing meta
-- `app/api/notes/route.ts` — validation, config checks, friendly error mapping
-- `hooks/useSpeechRecognition.ts` — Web Speech API wrapper with role switching, auto-restart, error mapping
-- `app/page.tsx` — orchestration + stale-request gate so an old response never overwrites a newer region switch
+- `lib/templates.ts` — template packs as plain data (label, description, plan/write guidance)
+- `lib/languages.ts` — output language list + prompt names
+- `lib/schema.ts` — zod schemas + strict JSON schemas sent to Fireworks structured outputs
+- `lib/prompts.ts` — understand / plan / write prompts with no-invention guardrails
+- `lib/fireworks.ts` — `generateUnderstanding`, `generatePlan`, `streamDocument`, JSON-fence extraction, retry-once, routing meta
+- `app/api/understand|plan|write/route.ts` — validation, key checks, friendly error mapping, NDJSON streaming
+- `hooks/useSpeechRecognition.ts` — Web Speech API wrapper (speaker roles, auto-restart, error mapping)
+- `components/PipelinePane.tsx` + `StageCard`, `UnderstandingCard`, `PlanCard`, `WriteCard`, `RoutingReceipt` — the visible process
+- `app/page.tsx` — orchestration, streaming NDJSON client, stale-request gate, rewrite-with-reused-understanding
 
-### Language rules
+### API contracts
 
-- **Consult language** drives mic recognition and is a prompt hint (transcripts may be code-mixed, e.g. Hinglish).
-- **Clinical output** (note, prescription, codes) is always in the region's clinical language.
-- **Patient handout** is in the patient-language selector (defaults per region, overridable).
-- Example: Hindi consult rendered for a US clinic → English SOAP note + English Rx/codes + Hindi patient handout.
+| Route | Body | Response |
+|---|---|---|
+| `POST /api/understand` | `{ turns: { speaker, text }[] }` | `{ understanding, meta }` |
+| `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage }` | `{ plan, meta }` |
+| `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
+
+`meta = { servedModel, latencyMs, usage: { promptTokens, completionTokens, totalTokens } }`.
 
 ## How Fireworks Nexus is used
 
-**While building:** the project was built with the Fireworks Nexus CLI and a coding agent on model `auto` (open-models-only category). Setup used:
+**While building:** the project was built with the Fireworks Nexus CLI and a coding agent on model `auto` (open-models-only category):
 
 ```bash
 curl -fsSL https://nexus.fireworks.ai/install.sh | bash
@@ -106,9 +108,9 @@ nexus login
 nexus opencode      # or: nexus claude / nexus codex
 ```
 
-Select **Nexus Auto** (`auto`) as the model. Restrict to Fireworks-hosted open models to stay in the **Open-weight only** category.
+Select **Nexus Auto** (`auto`) as the model; restrict to Fireworks-hosted open models to stay in the **Open-weight only** category.
 
-**At runtime:** the app calls Fireworks with `model: "auto"` (Nexus Auto). Easy drafting turns can go to fast open models; harder clinical structuring/coding turns can be routed to stronger models automatically. The **Routing Receipt** surfaces the model that actually served each turn (`response.model`), latency and tokens — proof of Nexus Auto use inside the product, not just for coding.
+**At runtime:** every pipeline stage calls Fireworks with `model: "auto"`. Easy turns can go to fast open models; harder turns route to stronger models automatically. The **Routing Receipt** surfaces the model that actually served each stage (`response.model`), latency and tokens — proof of Nexus Auto use inside the product, not just for coding.
 
 **Submission proof:** take two screenshots from your Nexus account with the Nexus Account ID visible (hide keys, email, billing):
 1. Analytics → Usage — dates, total tokens and model names for build week.
@@ -116,19 +118,19 @@ Select **Nexus Auto** (`auto`) as the model. Restrict to Fireworks-hosted open m
 
 ## Demo video outline (≈4 minutes, own voice, no AI voiceover)
 
-1. **0:00–0:30** Problem: doctors everywhere lose hours on notes; non-English markets are left out by existing scribes.
-2. **0:30–0:50** Design + how Fireworks Nexus (`auto`, ultra-fast open models) was used to build it and powers it at runtime.
-3. **0:50–1:50** Live consult in Hindi/Hinglish with the mic → transcript fills live.
-4. **1:50–2:30** Generate → note ready in ~1–2 s → walk through Note, Prescription, Codes, Patient Handout → doctor signs.
-5. **2:30–3:15** Switch flags: same transcript re-rendered for US → Brazil → Germany (formats, codes and handout languages change).
-6. **3:15–3:45** Routing Receipt + “My favorite feature about Fireworks Nexus is…” with a concrete example from the build.
-7. **3:45–4:00** Disclaimer + closing.
+1. **0:00–0:30** Problem: everyone talks and loses it — meetings, lectures, calls, ideas; transcription alone is not enough.
+2. **0:30–0:50** Design: visible Capture → Understand → Plan → Write pipeline on Fireworks Nexus Auto; how Nexus was used to build it.
+3. **0:50–1:50** Live consult (Hindi/Hinglish or English) with Speaker A/B buttons → transcript fills live with timer.
+4. **1:50–3:00** "Understand & Write" → watch stages light up: understanding cards (decisions, action items), plan outline, then the document streaming token-by-token.
+5. **3:00–3:30** Switch template ("Email draft" / "Action items") and output language (Hindi → English) → only Plan + Write re-run, understanding reused; show Routing Receipt (which model served each stage).
+6. **3:30–3:50** Copy/download/print + "My favorite feature about Fireworks Nexus is…".
+7. **3:50–4:00** Closing.
 
 ## Limitations & disclaimer
 
-- Demo only — **not medical advice**. The model documents what was said; the doctor reviews and signs every note.
-- Live mic uses the browser Web Speech API — Chrome/Edge desktop only; Firefox/Safari users can use Paste Transcript or Sample Consults.
+- Demo only — **AI can make mistakes. Review before sharing.** The app extracts and writes only what was said, but outputs should always be checked.
+- Live mic uses the browser Web Speech API — Chrome/Edge desktop only; Firefox/Safari users can use Paste Transcript or Samples.
 - Fireworks audio inference is deprecated, so speech-to-text runs in the browser and only text goes to Fireworks.
-- Region privacy labels (HIPAA-aware / DPDP-aware / LGPD-aware / DSGVO-aware) describe the template framing, not legal certification.
-- No accounts, database, EHR integration, audio storage or drug-interaction database.
-- `servedModel` shows the Fireworks model that served the turn (e.g. `glm-5p3`), not `auto`.
+- No accounts, database, audio storage, diarization or rich-text editor; output is rendered markdown (Copy / Download `.md` / Print).
+- Print via the Print button renders a clean document view; browser-menu print (Cmd+P) prints the app view.
+- `servedModel` shows the Fireworks model that served the turn (e.g. `deepseek-v4p1-flash-1214-ultrafast`), not `auto`.

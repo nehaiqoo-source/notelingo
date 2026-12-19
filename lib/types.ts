@@ -139,4 +139,6 @@ export interface ChatStreamChunk {
   } | null;
 }
 
-export type ChatStreamer = (params: Record<string, unknown>) => AsyncIterable<ChatStreamChunk>;
+export type ChatStreamer = (
+  params: Record<string, unknown>,
+) => AsyncIterable<ChatStreamChunk> | Promise<AsyncIterable<ChatStreamChunk>>;

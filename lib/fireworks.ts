@@ -68,7 +68,7 @@ function createDefaultStreamer(apiKey: string): ChatStreamer {
   return (params) =>
     client.chat.completions.create(params as unknown as ChatCompletionCreateParamsStreaming, {
       timeout: STREAM_TIMEOUT_MS,
-    }) as unknown as AsyncIterable<ChatStreamChunk>;
+    }) as unknown as Promise<AsyncIterable<ChatStreamChunk>>;
 }
 
 /** Extract the first balanced JSON object from model text (handles markdown fences and prose). */
@@ -267,6 +267,7 @@ export async function* streamDocument(
     temperature: 0.4,
     max_tokens: 4096,
     stream: true,
+    stream_options: { include_usage: true },
   };
 
   const started = performance.now();
@@ -275,7 +276,7 @@ export async function* streamDocument(
   let fullText = '';
 
   try {
-    const chunks = stream(sdkParams as unknown as Record<string, unknown>);
+    const chunks = await stream(sdkParams as unknown as Record<string, unknown>);
     for await (const chunk of chunks) {
       if (chunk.model) servedModel = chunk.model;
       if (chunk.usage) {

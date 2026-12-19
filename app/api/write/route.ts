@@ -26,6 +26,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         }
       } catch (error) {
+        console.error('[api/write] stream failed:', error instanceof Error ? error.message : error);
         const message =
           error instanceof NoteGenerationError
             ? friendlyGenerationMessage(error)

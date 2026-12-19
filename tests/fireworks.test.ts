@@ -192,6 +192,20 @@ describe('streamDocument', () => {
     expect(params.stream).toBe(true);
     expect(params.temperature).toBe(0.4);
     expect(params.model).toBe('auto');
+    expect(params.stream_options).toEqual({ include_usage: true });
+  });
+
+  it('awaits a streamer that returns a promise of an async iterable', async () => {
+    const stream = vi.fn<ChatStreamer>().mockResolvedValue(
+      streamOf([
+        { model: 'glm-5p3', choices: [{ delta: { content: 'Hello doc' } }] },
+        { choices: [{ delta: {} }] },
+      ]),
+    );
+    const events = [];
+    for await (const event of streamDocument(writeReq, { stream })) events.push(event);
+    expect(events[0]).toEqual({ type: 'delta', text: 'Hello doc' });
+    expect(events.at(-1)?.type).toBe('meta');
   });
 
   it('throws invalid_output when the stream is empty', async () => {
