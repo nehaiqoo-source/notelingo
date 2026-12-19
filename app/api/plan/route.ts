@@ -1,0 +1,27 @@
+import { NextResponse } from 'next/server';
+import { generatePlan } from '@/lib/fireworks';
+import {
+  generationErrorResponse,
+  parseJsonBody,
+  requireApiKey,
+  validationErrorResponse,
+} from '@/lib/http';
+import { planRequestSchema } from '@/lib/schema';
+
+export async function POST(request: Request): Promise<NextResponse> {
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const parsed = planRequestSchema.safeParse(parsedBody.body);
+  if (!parsed.success) return validationErrorResponse(parsed.error.issues);
+
+  const keyError = requireApiKey();
+  if (keyError) return keyError;
+
+  try {
+    const response = await generatePlan(parsed.data);
+    return NextResponse.json(response, { status: 200 });
+  } catch (error) {
+    return generationErrorResponse(error);
+  }
+}
