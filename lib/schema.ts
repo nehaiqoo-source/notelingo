@@ -1,83 +1,90 @@
 import { z } from 'zod';
 
+export const templateIdSchema = z.enum([
+  'auto',
+  'meeting',
+  'actions',
+  'lecture',
+  'interview',
+  'email',
+  'clean',
+]);
+
+export const outputLanguageSchema = z.enum([
+  'auto',
+  'en',
+  'hi',
+  'hinglish',
+  'es',
+  'pt',
+  'de',
+  'fr',
+]);
+
+export const intentSchema = z.enum([
+  'meeting',
+  'lecture',
+  'interview',
+  'call',
+  'idea',
+  'note',
+  'other',
+]);
+
 const nullableString = z.string().nullable();
-const nullableInt = z.number().int().nullable();
 
-export const confidenceSchema = z.enum(['high', 'medium', 'low']);
-export const regionIdSchema = z.enum(['us', 'india', 'brazil', 'germany']);
-export const consultLanguageSchema = z.enum(['en-US', 'hi-IN', 'es-ES', 'pt-BR', 'de-DE']);
-export const patientLanguageSchema = z.enum(['en', 'hi', 'es', 'pt', 'de']);
-export const turnRoleSchema = z.enum(['doctor', 'patient', 'unknown']);
-
-export const consultResultSchema = z.object({
-  patient: z.object({
-    name: nullableString,
-    age: nullableString,
-    sex: nullableString,
-  }),
-  chiefComplaint: z.string(),
-  note: z.object({
-    format: z.string(),
-    sections: z.array(z.object({ heading: z.string(), body: z.string() })),
-  }),
-  vitals: z.array(z.object({ label: z.string(), value: z.string(), unit: z.string() })),
-  medications: z.array(
-    z.object({
-      genericName: z.string(),
-      dose: z.string(),
-      route: z.string(),
-      frequency: z.string(),
-      duration: z.string(),
-      quantity: nullableString,
-      refills: nullableInt,
-      instructions: z.string(),
-    }),
+export const understandingSchema = z.object({
+  languageName: z.string(),
+  languageCode: z.string(),
+  intent: intentSchema,
+  summary: z.string(),
+  topics: z.array(z.string()),
+  keyPoints: z.array(z.string()),
+  people: z.array(z.object({ name: z.string(), role: nullableString })),
+  decisions: z.array(z.string()),
+  actionItems: z.array(
+    z.object({ task: z.string(), owner: nullableString, due: nullableString }),
   ),
-  codes: z.object({
-    system: z.string(),
-    items: z.array(
-      z.object({
-        code: z.string(),
-        description: z.string(),
-        confidence: confidenceSchema,
-      }),
-    ),
-    billingHints: z.array(z.string()),
-  }),
-  doctorRegNo: nullableString,
-  patientHandout: z.object({
-    language: z.string(),
-    summary: z.string(),
-    medicationInstructions: z.array(z.string()),
-    warningSigns: z.array(z.string()),
-    followUp: z.string(),
-  }),
-  redFlags: z.array(z.string()),
-  followUp: z.string(),
-  disclaimer: z.string(),
+  questions: z.array(z.string()),
+  tone: z.string(),
 });
 
-export const notesRequestSchema = z.object({
+export const planSchema = z.object({
+  title: z.string(),
+  documentType: z.string(),
+  audience: z.string(),
+  language: z.string(),
+  tone: z.string(),
+  outline: z.array(z.object({ heading: z.string(), points: z.array(z.string()) })),
+});
+
+export const understandRequestSchema = z.object({
   turns: z
     .array(
       z.object({
-        role: turnRoleSchema,
+        speaker: z.string().trim().min(1),
         text: z.string().trim().min(1),
       }),
     )
     .min(1),
-  regionId: regionIdSchema,
-  consultLanguage: consultLanguageSchema,
-  patientLanguage: patientLanguageSchema,
 });
 
-// ---- Strict JSON schema for Fireworks structured outputs ----
+export const planRequestSchema = understandRequestSchema.extend({
+  understanding: understandingSchema,
+  templateId: templateIdSchema,
+  outputLanguage: outputLanguageSchema,
+});
+
+export const writeRequestSchema = planRequestSchema.extend({
+  plan: planSchema,
+});
+
+// ---- Strict JSON schemas for Fireworks structured outputs ----
 
 type JsonSchema = Record<string, unknown>;
 
 const str = (): JsonSchema => ({ type: 'string' });
 const nullableStr = (): JsonSchema => ({ anyOf: [{ type: 'string' }, { type: 'null' }] });
-const nullableIntegerSchema = (): JsonSchema => ({ anyOf: [{ type: 'integer' }, { type: 'null' }] });
 const arr = (items: JsonSchema): JsonSchema => ({ type: 'array', items });
 const obj = (properties: Record<string, JsonSchema>): JsonSchema => ({
   type: 'object',
@@ -86,50 +93,25 @@ const obj = (properties: Record<string, JsonSchema>): JsonSchema => ({
   additionalProperties: false,
 });
 
-export const consultResultJsonSchema: JsonSchema = obj({
-  patient: obj({
-    name: nullableStr(),
-    age: nullableStr(),
-    sex: nullableStr(),
-  }),
-  chiefComplaint: str(),
-  note: obj({
-    format: str(),
-    sections: arr(obj({ heading: str(), body: str() })),
-  }),
-  vitals: arr(obj({ label: str(), value: str(), unit: str() })),
-  medications: arr(
-    obj({
-      genericName: str(),
-      dose: str(),
-      route: str(),
-      frequency: str(),
-      duration: str(),
-      quantity: nullableStr(),
-      refills: nullableIntegerSchema(),
-      instructions: str(),
-    }),
-  ),
-  codes: obj({
-    system: str(),
-    items: arr(
-      obj({
-        code: str(),
-        description: str(),
-        confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-      }),
-    ),
-    billingHints: arr(str()),
-  }),
-  doctorRegNo: nullableStr(),
-  patientHandout: obj({
-    language: str(),
-    summary: str(),
-    medicationInstructions: arr(str()),
-    warningSigns: arr(str()),
-    followUp: str(),
-  }),
-  redFlags: arr(str()),
-  followUp: str(),
-  disclaimer: str(),
+export const understandingJsonSchema: JsonSchema = obj({
+  languageName: str(),
+  languageCode: str(),
+  intent: { type: 'string', enum: ['meeting', 'lecture', 'interview', 'call', 'idea', 'note', 'other'] },
+  summary: str(),
+  topics: arr(str()),
+  keyPoints: arr(str()),
+  people: arr(obj({ name: str(), role: nullableStr() })),
+  decisions: arr(str()),
+  actionItems: arr(obj({ task: str(), owner: nullableStr(), due: nullableStr() })),
+  questions: arr(str()),
+  tone: str(),
+});
+
+export const planJsonSchema: JsonSchema = obj({
+  title: str(),
+  documentType: str(),
+  audience: str(),
+  language: str(),
+  tone: str(),
+  outline: arr(obj({ heading: str(), points: arr(str()) })),
 });

@@ -1,104 +1,128 @@
 import { describe, expect, it } from 'vitest';
-import { consultResultJsonSchema, consultResultSchema, notesRequestSchema } from '@/lib/schema';
+import {
+  planJsonSchema,
+  planRequestSchema,
+  planSchema,
+  understandingJsonSchema,
+  understandingSchema,
+  understandRequestSchema,
+  writeRequestSchema,
+} from '@/lib/schema';
 
-const valid = {
-  patient: { name: 'Ramesh', age: '34', sex: 'male' },
-  chiefComplaint: 'Fever for 2 days',
-  note: { format: 'SOAP', sections: [{ heading: 'Subjective', body: '...' }] },
-  vitals: [{ label: 'Temp', value: '101', unit: 'F' }],
-  medications: [
-    {
-      genericName: 'paracetamol',
-      dose: '500mg',
-      route: 'oral',
-      frequency: 'TDS',
-      duration: '3 days',
-      quantity: null,
-      refills: null,
-      instructions: 'खाने के बाद',
-    },
-  ],
-  codes: {
-    system: 'ICD-10',
-    items: [{ code: 'R50.9', description: 'Fever, unspecified', confidence: 'high' }],
-    billingHints: [],
-  },
-  doctorRegNo: null,
-  patientHandout: {
-    language: 'hi',
-    summary: '...',
-    medicationInstructions: ['...'],
-    warningSigns: ['...'],
-    followUp: '...',
-  },
-  redFlags: [],
-  followUp: 'Review in 3 days',
-  disclaimer: 'Not medical advice.',
+const understanding = {
+  languageName: 'Hindi (Hinglish)',
+  languageCode: 'hi',
+  intent: 'meeting',
+  summary: 'Team agreed to launch on Dec 28.',
+  topics: ['launch'],
+  keyPoints: ['Launch date fixed'],
+  people: [{ name: 'Priya', role: 'PM' }],
+  decisions: ['Launch on Dec 28'],
+  actionItems: [{ task: 'Finalize pricing', owner: 'Priya', due: 'Tuesday' }],
+  questions: ['Who owns the pricing page?'],
+  tone: 'collaborative',
 };
 
-describe('consultResultSchema', () => {
-  it('accepts a valid result', () => {
-    expect(consultResultSchema.parse(valid)).toEqual(valid);
+const plan = {
+  title: 'Product Launch Meeting Minutes',
+  documentType: 'Meeting minutes',
+  audience: 'Product team',
+  language: 'English',
+  tone: 'professional',
+  outline: [{ heading: 'Decisions', points: ['Launch Dec 28'] }],
+};
+
+const turns = [{ speaker: 'Speaker A', text: 'We launch on Dec 28.' }];
+
+describe('understandingSchema', () => {
+  it('accepts valid understanding', () => {
+    expect(understandingSchema.parse(understanding)).toEqual(understanding);
   });
 
-  it('rejects wrong confidence', () => {
-    const bad = structuredClone(valid);
-    (bad.codes.items[0] as { confidence: string }).confidence = 'certain';
-    expect(() => consultResultSchema.parse(bad)).toThrow();
+  it('rejects unknown intent', () => {
+    expect(() => understandingSchema.parse({ ...understanding, intent: 'party' })).toThrow();
   });
 
-  it('rejects missing disclaimer', () => {
-    const { disclaimer: _disclaimer, ...rest } = valid as Record<string, unknown>;
-    expect(() => consultResultSchema.parse(rest)).toThrow();
+  it('rejects action item with missing fields', () => {
+    expect(() =>
+      understandingSchema.parse({ ...understanding, actionItems: [{ task: 'x' }] }),
+    ).toThrow();
   });
 });
 
-describe('notesRequestSchema', () => {
-  it('rejects empty turns', () => {
+describe('planSchema', () => {
+  it('accepts valid plan', () => {
+    expect(planSchema.parse(plan)).toEqual(plan);
+  });
+
+  it('rejects missing outline', () => {
+    const { outline: _outline, ...rest } = plan;
+    expect(() => planSchema.parse(rest)).toThrow();
+  });
+});
+
+describe('request schemas', () => {
+  it('understandRequest rejects empty turns', () => {
+    expect(understandRequestSchema.safeParse({ turns: [] }).success).toBe(false);
+  });
+
+  it('understandRequest rejects whitespace-only turn', () => {
     expect(
-      notesRequestSchema.safeParse({
-        turns: [],
-        regionId: 'us',
-        consultLanguage: 'en-US',
-        patientLanguage: 'en',
+      understandRequestSchema.safeParse({ turns: [{ speaker: 'Speaker A', text: '  ' }] }).success,
+    ).toBe(false);
+  });
+
+  it('planRequest accepts valid body', () => {
+    expect(
+      planRequestSchema.safeParse({ turns, understanding, templateId: 'meeting', outputLanguage: 'en' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('planRequest rejects bad templateId', () => {
+    expect(
+      planRequestSchema.safeParse({
+        turns,
+        understanding,
+        templateId: 'clinical',
+        outputLanguage: 'en',
       }).success,
     ).toBe(false);
   });
 
-  it('rejects whitespace-only turn text', () => {
+  it('writeRequest requires plan', () => {
     expect(
-      notesRequestSchema.safeParse({
-        turns: [{ role: 'doctor', text: '   ' }],
-        regionId: 'us',
-        consultLanguage: 'en-US',
-        patientLanguage: 'en',
-      }).success,
+      writeRequestSchema.safeParse({ turns, understanding, templateId: 'auto', outputLanguage: 'auto' })
+        .success,
     ).toBe(false);
-  });
-
-  it('accepts a valid request', () => {
     expect(
-      notesRequestSchema.safeParse({
-        turns: [{ role: 'doctor', text: 'Hello' }],
-        regionId: 'india',
-        consultLanguage: 'hi-IN',
-        patientLanguage: 'hi',
+      writeRequestSchema.safeParse({
+        turns,
+        understanding,
+        plan,
+        templateId: 'auto',
+        outputLanguage: 'auto',
       }).success,
     ).toBe(true);
   });
 });
 
-describe('consultResultJsonSchema', () => {
-  it('is strict everywhere', () => {
-    const walk = (n: Record<string, unknown>) => {
-      if (!n || typeof n !== 'object') return;
-      if (n.type === 'object') expect(n.additionalProperties).toBe(false);
-      Object.values((n.properties ?? {}) as Record<string, unknown>).forEach((v) =>
-        walk(v as Record<string, unknown>),
-      );
-      if (n.items) walk(n.items as Record<string, unknown>);
-      if (Array.isArray(n.anyOf)) (n.anyOf as Record<string, unknown>[]).forEach(walk);
-    };
-    walk(consultResultJsonSchema as unknown as Record<string, unknown>);
+describe('strict JSON schemas', () => {
+  const walk = (n: Record<string, unknown>) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.type === 'object') expect(n.additionalProperties).toBe(false);
+    Object.values((n.properties ?? {}) as Record<string, unknown>).forEach((v) =>
+      walk(v as Record<string, unknown>),
+    );
+    if (n.items) walk(n.items as Record<string, unknown>);
+    if (Array.isArray(n.anyOf)) (n.anyOf as Record<string, unknown>[]).forEach(walk);
+  };
+
+  it('understandingJsonSchema is strict everywhere', () => {
+    walk(understandingJsonSchema as unknown as Record<string, unknown>);
+  });
+
+  it('planJsonSchema is strict everywhere', () => {
+    walk(planJsonSchema as unknown as Record<string, unknown>);
   });
 });

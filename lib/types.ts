@@ -1,63 +1,57 @@
-export type RegionId = 'us' | 'india' | 'brazil' | 'germany';
-
-export type ConsultLanguage = 'en-US' | 'hi-IN' | 'es-ES' | 'pt-BR' | 'de-DE';
-
-export type PatientLanguage = 'en' | 'hi' | 'es' | 'pt' | 'de';
-
-export type TurnRole = 'doctor' | 'patient' | 'unknown';
+export type SpeakerRole = 'a' | 'b';
 
 export interface Turn {
   id: string;
-  role: TurnRole;
+  speaker: string;
   text: string;
 }
 
-export type Confidence = 'high' | 'medium' | 'low';
+export type TemplateId = 'auto' | 'meeting' | 'actions' | 'lecture' | 'interview' | 'email' | 'clean';
 
-export interface ConsultResult {
-  patient: { name: string | null; age: string | null; sex: string | null };
-  chiefComplaint: string;
-  note: {
-    format: string;
-    sections: { heading: string; body: string }[];
-  };
-  vitals: { label: string; value: string; unit: string }[];
-  medications: {
-    genericName: string;
-    dose: string;
-    route: string;
-    frequency: string;
-    duration: string;
-    quantity: string | null;
-    refills: number | null;
-    instructions: string;
-  }[];
-  codes: {
-    system: string;
-    items: { code: string; description: string; confidence: Confidence }[];
-    billingHints: string[];
-  };
-  doctorRegNo: string | null;
-  patientHandout: {
-    language: string;
-    summary: string;
-    medicationInstructions: string[];
-    warningSigns: string[];
-    followUp: string;
-  };
-  redFlags: string[];
-  followUp: string;
-  disclaimer: string;
+export type OutputLanguage = 'auto' | 'en' | 'hi' | 'hinglish' | 'es' | 'pt' | 'de' | 'fr';
+
+export type Intent = 'meeting' | 'lecture' | 'interview' | 'call' | 'idea' | 'note' | 'other';
+
+export interface Person {
+  name: string;
+  role: string | null;
 }
 
-export interface NotesRequest {
-  turns: { role: TurnRole; text: string }[];
-  regionId: RegionId;
-  consultLanguage: ConsultLanguage;
-  patientLanguage: PatientLanguage;
+export interface ActionItem {
+  task: string;
+  owner: string | null;
+  due: string | null;
 }
 
-export interface NotesMeta {
+export interface Understanding {
+  languageName: string;
+  languageCode: string;
+  intent: Intent;
+  summary: string;
+  topics: string[];
+  keyPoints: string[];
+  people: Person[];
+  decisions: string[];
+  actionItems: ActionItem[];
+  questions: string[];
+  tone: string;
+}
+
+export interface PlanSection {
+  heading: string;
+  points: string[];
+}
+
+export interface Plan {
+  title: string;
+  documentType: string;
+  audience: string;
+  language: string;
+  tone: string;
+  outline: PlanSection[];
+}
+
+export interface StageMeta {
   servedModel: string;
   latencyMs: number;
   usage: {
@@ -65,55 +59,56 @@ export interface NotesMeta {
     completionTokens: number;
     totalTokens: number;
   };
-  regionId: RegionId;
-  generatedAt: string;
 }
 
-export interface NotesResponse {
-  result: ConsultResult;
-  meta: NotesMeta;
+export interface UnderstandRequest {
+  turns: { speaker: string; text: string }[];
 }
 
-export interface PrintLabels {
-  chiefComplaint: string;
-  vitals: string;
-  prescription: string;
-  codes: string;
-  patientHandout: string;
-  warningSigns: string;
-  followUp: string;
-  doctorVerify: string;
-  reviewedBy: string;
+export interface PlanRequest extends UnderstandRequest {
+  understanding: Understanding;
+  templateId: TemplateId;
+  outputLanguage: OutputLanguage;
 }
 
-export interface RegionPack {
-  id: RegionId;
-  country: string;
-  flag: string;
+export interface WriteRequest extends PlanRequest {
+  plan: Plan;
+}
+
+export interface UnderstandResponse {
+  understanding: Understanding;
+  meta: StageMeta;
+}
+
+export interface PlanResponse {
+  plan: Plan;
+  meta: StageMeta;
+}
+
+export interface TemplatePack {
+  id: TemplateId;
   label: string;
-  clinicalLanguage: 'en' | 'pt-BR' | 'de-DE';
-  defaultConsultLanguage: ConsultLanguage;
-  defaultPatientLanguage: PatientLanguage;
-  noteFormatLabel: string;
-  sectionHeadings: string[];
-  codeSystem: 'ICD-10' | 'CID-10' | 'ICD-10-GM';
-  includeCptHints: boolean;
-  rxShowsQuantity: boolean;
-  doctorRegNoPlaceholder: string | null;
-  privacyLabel: string;
-  disclaimer: string;
-  promptGuidance: string;
-  printLabels: PrintLabels;
+  description: string;
+  planGuidance: string;
+  writeGuidance: string;
 }
 
-export interface SampleConsult {
+export interface SampleTranscript {
   id: string;
   title: string;
-  regionId: RegionId;
-  consultLanguage: ConsultLanguage;
-  patientLanguage: PatientLanguage;
   turns: Turn[];
 }
+
+export type StageKey = 'understand' | 'plan' | 'write';
+
+export type StageStatus = 'pending' | 'running' | 'done' | 'error';
+
+export type InputMode = 'mic' | 'paste' | 'samples';
+
+export type WriteStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'meta'; meta: StageMeta }
+  | { type: 'error'; error: string };
 
 export type ChatRole = 'system' | 'user' | 'assistant';
 
@@ -133,3 +128,15 @@ export interface ChatCompletionLike {
 }
 
 export type ChatCompleter = (params: Record<string, unknown>) => Promise<ChatCompletionLike>;
+
+export interface ChatStreamChunk {
+  model?: string;
+  choices: { delta?: { content?: string | null } }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  } | null;
+}
+
+export type ChatStreamer = (params: Record<string, unknown>) => AsyncIterable<ChatStreamChunk>;
