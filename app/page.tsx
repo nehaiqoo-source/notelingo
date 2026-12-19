@@ -9,7 +9,7 @@ import { TranscriptPane } from '@/components/TranscriptPane';
 import { useSpeechRecognition, type SpeechRole } from '@/hooks/useSpeechRecognition';
 import { getRegion } from '@/lib/regions';
 import { createRequestGate } from '@/lib/requestGate';
-import { hasContent } from '@/lib/transcript';
+import { hasContent, truncateTurns } from '@/lib/transcript';
 import type {
   ConsultLanguage,
   ConsultResult,
@@ -22,6 +22,13 @@ import type {
 } from '@/lib/types';
 
 type Status = 'idle' | 'generating' | 'error';
+
+const REGION_CHIP: Record<RegionId, string> = {
+  us: 'bg-blue-50 text-blue-900 ring-blue-200',
+  india: 'bg-orange-50 text-orange-900 ring-orange-200',
+  brazil: 'bg-emerald-50 text-emerald-900 ring-emerald-200',
+  germany: 'bg-slate-100 text-slate-800 ring-slate-300',
+};
 
 export default function Home() {
   const [regionId, setRegionId] = useState<RegionId>('us');
@@ -36,6 +43,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [doctorName, setDoctorName] = useState('');
   const [signed, setSigned] = useState(false);
+  const [truncatedNotice, setTruncatedNotice] = useState(false);
 
   const gateRef = useRef(createRequestGate());
   const listeningRoleRef = useRef<SpeechRole | null>(null);
@@ -76,10 +84,13 @@ export default function Home() {
       patientLanguage?: PatientLanguage;
       consultLanguage?: ConsultLanguage;
     }) => {
-      const payloadTurns = turns
+      const cleanedTurns = turns
         .map(({ role, text }) => ({ role, text: text.trim() }))
         .filter((t) => t.text.length > 0);
-      if (payloadTurns.length === 0) return;
+      if (cleanedTurns.length === 0) return;
+
+      const { turns: payloadTurns, truncated } = truncateTurns(cleanedTurns);
+      setTruncatedNotice(truncated);
 
       const region = overrides?.regionId ?? regionId;
       const pLang = overrides?.patientLanguage ?? patientLanguage;
@@ -170,7 +181,7 @@ export default function Home() {
               </h1>
               <p className="text-sm text-slate-500">The AI scribe that speaks every clinic&apos;s language.</p>
             </div>
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
+            <span className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${REGION_CHIP[regionId]}`}>
               {region.flag} {region.label} · {region.noteFormatLabel} · {region.codeSystem}
             </span>
           </div>
@@ -224,6 +235,15 @@ export default function Home() {
                 {hasContent(turns) ? `${turns.length} turns ready` : 'Add transcript turns to enable generation'}
               </span>
             </div>
+
+            {truncatedNotice && (
+              <p
+                data-testid="truncation-notice"
+                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              >
+                Transcript is very long — only the most recent ~12,000 characters were sent to the model.
+              </p>
+            )}
 
             {error && (
               <div

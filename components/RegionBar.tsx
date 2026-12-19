@@ -21,6 +21,13 @@ const PATIENT_LANGUAGES: { code: PatientLanguage; label: string }[] = [
   { code: 'de', label: 'Deutsch' },
 ];
 
+const REGION_ACTIVE: Record<RegionId, string> = {
+  us: 'bg-blue-600 text-white shadow-sm',
+  india: 'bg-orange-500 text-white shadow-sm',
+  brazil: 'bg-emerald-600 text-white shadow-sm',
+  germany: 'bg-slate-800 text-white shadow-sm',
+};
+
 export interface RegionBarProps {
   regionId: RegionId;
   consultLanguage: ConsultLanguage;
@@ -53,7 +60,7 @@ export function RegionBar({
             aria-pressed={regionId === r.id}
             onClick={() => onRegionChange(r.id)}
             className={`rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${
-              regionId === r.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'
+              regionId === r.id ? REGION_ACTIVE[r.id] : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <span aria-hidden>{r.flag}</span> {r.label}

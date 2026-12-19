@@ -25,6 +25,30 @@ export function hasContent(turns: { text: string }[]): boolean {
   return turns.some((t) => t.text.trim().length > 0);
 }
 
+export const MAX_TRANSCRIPT_CHARS = 12000;
+
+export function truncateTurns<T extends { role: TurnRole; text: string }>(
+  turns: T[],
+  maxChars: number = MAX_TRANSCRIPT_CHARS,
+): { turns: T[]; truncated: boolean } {
+  let total = 0;
+  const kept: T[] = [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i];
+    const len = turn.text.length;
+    if (total + len <= maxChars) {
+      kept.unshift(turn);
+      total += len;
+      continue;
+    }
+    if (kept.length === 0) {
+      kept.unshift({ ...turn, text: turn.text.slice(-maxChars) });
+    }
+    return { turns: kept, truncated: true };
+  }
+  return { turns: kept, truncated: false };
+}
+
 const ROLE_LABEL: Record<TurnRole, string> = {
   doctor: 'Doctor',
   patient: 'Patient',

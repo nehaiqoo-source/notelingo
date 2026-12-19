@@ -14,6 +14,13 @@ export interface OutputPaneProps {
   onRerenderRegion: (id: RegionId) => void;
 }
 
+const REGION_TOP_BORDER: Record<RegionId, string> = {
+  us: 'border-t-blue-500',
+  india: 'border-t-orange-500',
+  brazil: 'border-t-emerald-600',
+  germany: 'border-t-slate-700',
+};
+
 const CONFIDENCE_STYLE: Record<string, string> = {
   high: 'bg-emerald-100 text-emerald-800',
   medium: 'bg-amber-100 text-amber-800',
@@ -28,7 +35,9 @@ export function OutputPane({ result, meta, status, region, onRerenderRegion }: O
   );
 
   return (
-    <section className="flex h-full flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section
+      className={`flex h-full flex-col gap-4 rounded-2xl border border-t-4 border-slate-200 bg-white p-4 shadow-sm ${REGION_TOP_BORDER[region.id]}`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Re-render for</span>
         {REGION_LIST.map((r) => (

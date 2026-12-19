@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatTranscriptForPrompt, hasContent, parsePastedTranscript } from '@/lib/transcript';
+import {
+  formatTranscriptForPrompt,
+  hasContent,
+  parsePastedTranscript,
+  truncateTurns,
+} from '@/lib/transcript';
 
 describe('parsePastedTranscript', () => {
   it('tags doctor and patient prefixes case-insensitively', () => {
@@ -29,6 +34,32 @@ describe('hasContent', () => {
     expect(hasContent([])).toBe(false);
     expect(hasContent([{ text: '  ' }])).toBe(false);
     expect(hasContent([{ text: 'x' }])).toBe(true);
+  });
+});
+
+describe('truncateTurns', () => {
+  it('keeps everything when under the limit', () => {
+    const out = truncateTurns([{ role: 'doctor', text: 'hello' }], 100);
+    expect(out.truncated).toBe(false);
+    expect(out.turns).toHaveLength(1);
+  });
+
+  it('keeps the newest turns within the limit and reports truncation', () => {
+    const turns = [
+      { role: 'doctor' as const, text: 'a'.repeat(60) },
+      { role: 'patient' as const, text: 'b'.repeat(60) },
+      { role: 'doctor' as const, text: 'c'.repeat(60) },
+    ];
+    const out = truncateTurns(turns, 130);
+    expect(out.truncated).toBe(true);
+    expect(out.turns.map((t) => t.text[0])).toEqual(['b', 'c']);
+  });
+
+  it('slices a single oversized turn from the end', () => {
+    const out = truncateTurns([{ role: 'doctor', text: 'x'.repeat(50) + 'TAIL' }], 10);
+    expect(out.truncated).toBe(true);
+    expect(out.turns).toHaveLength(1);
+    expect(out.turns[0].text).toBe('xxxxxxTAIL');
   });
 });
 
