@@ -4,6 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Home from '@/app/page';
 import type { Plan, StageMeta, Understanding } from '@/lib/types';
 
+const transcribeMock = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/useAudioTranscription', () => ({
+  useAudioTranscription: () => ({
+    phase: 'idle',
+    progress: 0,
+    error: null,
+    transcribe: transcribeMock,
+    reset: vi.fn(),
+  }),
+}));
+
 const understanding: Understanding = {
   languageName: 'English',
   languageCode: 'en',
@@ -557,6 +568,22 @@ describe('Home page', () => {
     });
     await screen.findByText('Document body sentence.');
     expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
+  });
+
+  it('transcribes an uploaded audio file and auto-writes the corrected note', async () => {
+    transcribeMock.mockReset();
+    transcribeMock.mockResolvedValue('We launch on December 28. Arjun fixes the bug by Friday.');
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-upload'));
+    const file = new File(['fake-audio'], 'meeting.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(screen.getByTestId('audio-input'), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('transcribe-button'));
+
+    await screen.findByDisplayValue('We launch on December 28.');
+    expect(screen.getByDisplayValue('Arjun fixes the bug by Friday.')).toBeTruthy();
+    await screen.findByText('Document body sentence.');
+    expect(calls.map((c) => c.url)).toEqual(['/api/understand', '/api/plan', '/api/write']);
   });
 
   it('shows a stale notice after a turn is edited post-run', async () => {

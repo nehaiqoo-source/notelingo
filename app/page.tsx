@@ -12,7 +12,7 @@ import { checkOutput } from '@/lib/outputCheck';
 import { redactTurns } from '@/lib/redact';
 import { createRequestGate } from '@/lib/requestGate';
 import { TEMPLATE_LIST } from '@/lib/templates';
-import { hasContent } from '@/lib/transcript';
+import { hasContent, splitTranscriptText } from '@/lib/transcript';
 import type {
   AssistantState,
   InputMode,
@@ -91,6 +91,7 @@ export default function Home() {
   const turnSeqRef = useRef(0);
   const lastRunSignatureRef = useRef<string | null>(null);
   const runningRef = useRef(false);
+  const pendingAutoRunRef = useRef(false);
 
   const nextTurnId = () => {
     turnSeqRef.current += 1;
@@ -797,6 +798,43 @@ export default function Home() {
     [notes, speech],
   );
 
+  const handleAudioTranscript = useCallback(
+    (text: string) => {
+      const parts = splitTranscriptText(text);
+      if (parts.length === 0) return;
+      if (speech.listening) speech.stop();
+      abortRef.current?.abort();
+      gateRef.current.next();
+      lastRunSignatureRef.current = null;
+      setActiveNoteId(null);
+      setTurns(parts.map((part, i) => ({ id: `turn-${Date.now()}-${i}`, text: part })));
+      setUnderstanding(null);
+      setPlan(null);
+      setDocumentText('');
+      setMetas({});
+      setStatus(INITIAL_STATUS);
+      setPipelineError(null);
+      setResultStale(false);
+      setPiiMaskedCount(0);
+      setContextSummary(null);
+      setSummaryMeta(null);
+      setContextWarning(null);
+      setTtftMs(null);
+      setOutputCheck(null);
+      setEvents([]);
+      pendingAutoRunRef.current = true;
+    },
+    [speech],
+  );
+
+  // Audio upload: once the transcript turns are in state, write the corrected note automatically.
+  useEffect(() => {
+    if (!pendingAutoRunRef.current) return;
+    if (turns.length === 0) return;
+    pendingAutoRunRef.current = false;
+    void runPipeline(false);
+  }, [turns, runPipeline]);
+
   const handleModeChange = useCallback(
     (next: InputMode) => {
       if (speech.listening) speech.stop();
@@ -847,7 +885,7 @@ export default function Home() {
   }
 
   return (
-    <div className="studio-bg min-h-screen text-[#e8ecf5]">
+    <div className="studio-bg min-h-screen text-slate-900">
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
         <NotesSidebar
           notes={notes}
@@ -865,18 +903,18 @@ export default function Home() {
                 </svg>
               </span>
               <div>
-                <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-white">NoteLingo</h1>
+                <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-slate-900">NoteLingo</h1>
                 <p className="text-xs text-mist">Speak anything. Watch it understand. Get something great.</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+              <label className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-500 shadow-sm transition focus-within:border-violet-400 hover:border-slate-300">
                 <span>Template</span>
                 <select
                   data-testid="template-select"
                   value={templateId}
                   onChange={(e) => handleTemplateChange(e.target.value as TemplateId)}
-                  className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+                  className="cursor-pointer bg-transparent text-xs font-medium text-slate-800 outline-none [&>option]:bg-white [&>option]:text-slate-800"
                 >
                   {TEMPLATE_LIST.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -885,13 +923,13 @@ export default function Home() {
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+              <label className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-500 shadow-sm transition focus-within:border-violet-400 hover:border-slate-300">
                 <span>Write in</span>
                 <select
                   data-testid="output-language-select"
                   value={outputLanguage}
                   onChange={(e) => handleOutputLanguageChange(e.target.value as OutputLanguage)}
-                  className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+                  className="cursor-pointer bg-transparent text-xs font-medium text-slate-800 outline-none [&>option]:bg-white [&>option]:text-slate-800"
                 >
                   {OUTPUT_LANGUAGES.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -901,7 +939,7 @@ export default function Home() {
                 </select>
               </label>
               <label
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/20"
+                className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300"
                 title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
               >
                 <input
@@ -934,6 +972,7 @@ export default function Home() {
               onLoadSample={handleLoadSample}
               onPasteChange={setPasteText}
               onModeChange={handleModeChange}
+              onAudioTranscript={handleAudioTranscript}
             />
 
             <div className="flex min-h-0 min-w-0 flex-col gap-3">
@@ -966,8 +1005,8 @@ export default function Home() {
             </div>
           </main>
 
-          <footer className="pb-1 text-center text-[11px] text-mist/60">
-            <p className="font-medium text-mist">Demo only. AI can make mistakes, so review before sharing.</p>
+          <footer className="pb-1 text-center text-[11px] text-slate-400">
+            <p className="font-medium text-slate-500">Demo only. AI can make mistakes, so review before sharing.</p>
             <p>Transcripts are sent to Fireworks for processing and are not stored by this app.</p>
           </footer>
         </div>

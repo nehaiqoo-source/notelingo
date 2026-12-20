@@ -54,7 +54,7 @@ const STEPS: { key: StageKey | 'capture'; label: string }[] = [
 ];
 
 const STEP_DOT: Record<StageStatus, string> = {
-  pending: 'bg-white/20',
+  pending: 'bg-slate-300',
   running: 'bg-cyan-glow animate-pulse',
   done: 'bg-mint',
   error: 'bg-rose-glow',
@@ -122,12 +122,12 @@ export function PipelinePane({
   return (
     <div className="flex h-full min-h-[30rem] w-full min-w-0 flex-col gap-4">
       {/* Note header + actions */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-panel/60 px-4 py-3 backdrop-blur-xl">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold tracking-tight text-white">
+          <h2 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
             {plan?.title ?? 'New note'}
           </h2>
-          <p className="text-xs text-mist">
+          <p className="text-xs text-slate-500">
             {running
               ? 'Correcting and writing your note…'
               : status.write === 'done'
@@ -138,13 +138,13 @@ export function PipelinePane({
         {running && (
           <span
             data-testid="total-timer"
-            className="rounded-full border border-amber-glow/25 bg-amber-glow/10 px-2.5 py-1 font-mono text-xs font-semibold text-amber-200"
+            className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono text-xs font-semibold text-amber-800"
           >
             {totalSeconds}s
           </span>
         )}
         {running && totalSeconds >= SLOW_HINT_AFTER_SECONDS && (
-          <span data-testid="slow-hint" className="text-xs text-mist">
+          <span data-testid="slow-hint" className="text-xs text-slate-500">
             Still working. Nexus Auto is on it…
           </span>
         )}
@@ -156,8 +156,8 @@ export function PipelinePane({
             onClick={() => setShowProcess((v) => !v)}
             className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
               showProcess
-                ? 'border-violet-glow/40 bg-violet-glow/[0.14] text-white'
-                : 'border-white/10 bg-white/[0.04] text-fog hover:border-white/25 hover:bg-white/[0.08]'
+                ? 'border-violet-300 bg-violet-50 text-violet-700'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
             }`}
           >
             {showProcess ? 'Hide process' : 'Process'}
@@ -180,18 +180,18 @@ export function PipelinePane({
           const st = stepStatus(step.key);
           return (
             <div key={step.key} className="flex items-center gap-2">
-              {i > 0 && <span className="h-px w-4 bg-white/10" aria-hidden />}
+              {i > 0 && <span className="h-px w-4 bg-slate-200" aria-hidden />}
               <span
                 data-testid={`step-${step.key}`}
                 data-status={st}
                 className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                   st === 'running'
-                    ? 'border-violet-glow/40 bg-violet-glow/[0.12] text-white'
+                    ? 'border-violet-300 bg-violet-50 text-violet-700'
                     : st === 'done'
-                      ? 'border-mint/20 bg-mint/[0.07] text-mint'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       : st === 'error'
-                        ? 'border-rose-glow/30 bg-rose-glow/10 text-rose-200'
-                        : 'border-white/[0.07] bg-white/[0.02] text-mist'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-white text-slate-500'
                 }`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${STEP_DOT[st]}`} aria-hidden />
@@ -209,7 +209,7 @@ export function PipelinePane({
       {stale && (
         <p
           data-testid="stale-notice"
-          className="rounded-xl border border-cyan-glow/25 bg-cyan-glow/[0.08] px-3.5 py-2 text-xs text-cyan-100"
+          className="rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs text-cyan-800"
         >
           Transcript changed since this note was generated. Press Understand &amp; Write to refresh it.
         </p>
@@ -218,15 +218,15 @@ export function PipelinePane({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 pb-2 pr-1.5">
         {/* The corrected note — the hero of the right tab */}
         {!hasNote ? (
-          <div className="flex min-h-[20rem] flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-glow/30 to-cyan-glow/20 text-white ring-1 ring-white/10">
+          <div className="flex min-h-[20rem] flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-100 to-cyan-100 text-violet-700 ring-1 ring-slate-200">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M5 4h9l5 5v11H5z" />
                 <path d="M14 4v5h5M8.5 13h7M8.5 16.5h4.5" />
               </svg>
             </span>
-            <p className="mt-4 text-[15px] font-semibold text-white">Your corrected note appears here</p>
-            <p className="mt-1 max-w-[46ch] text-sm leading-relaxed text-mist">
+            <p className="mt-4 text-[15px] font-semibold text-slate-900">Your corrected note appears here</p>
+            <p className="mt-1 max-w-[46ch] text-sm leading-relaxed text-slate-500">
               Record or paste on the left, then press Understand &amp; Write. Grammar, structure and clarity are fixed
               for you, and you can edit it or ask AI to adjust it after.
             </p>
@@ -252,7 +252,7 @@ export function PipelinePane({
         <div data-testid="process-details" className={showProcess ? 'space-y-4' : 'hidden'}>
           <StageCard step={1} title="Capture" status={captureStatus} testId="stage-capture">
             <div className="space-y-2">
-              <p className="text-sm text-fog">
+              <p className="text-sm text-slate-700">
                 {listening
                   ? 'Listening… keep speaking, the transcript updates live.'
                   : turnsCount > 0
@@ -260,25 +260,25 @@ export function PipelinePane({
                     : 'Speak with the mic, paste a transcript, or load a sample to begin.'}
               </p>
               {redactionOn && typeof piiMaskedCount === 'number' && piiMaskedCount > 0 && (
-                <p data-testid="capture-pii" className="text-xs text-mint">
+                <p data-testid="capture-pii" className="text-xs text-emerald-700">
                   PII masked before sending: {piiMaskedCount} item{piiMaskedCount === 1 ? '' : 's'}.
                 </p>
               )}
               {contextSummary && (
                 <div
                   data-testid="capture-context"
-                  className="rounded-xl border border-violet-glow/20 bg-violet-glow/[0.07] px-3 py-2.5 text-xs text-violet-100"
+                  className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5 text-xs text-violet-800"
                 >
                   <p className="font-semibold">
                     Earlier context summarized{summaryMeta ? ` by ${summaryMeta.servedModel}` : ''}
                   </p>
-                  <p className="mt-0.5 leading-relaxed text-fog/90">{contextSummary}</p>
+                  <p className="mt-0.5 leading-relaxed text-slate-700">{contextSummary}</p>
                 </div>
               )}
               {contextWarning && (
                 <p
                   data-testid="context-warning"
-                  className="rounded-xl border border-amber-glow/25 bg-amber-glow/[0.08] px-3 py-2 text-xs text-amber-100"
+                  className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
                 >
                   {contextWarning}
                 </p>
@@ -294,31 +294,31 @@ export function PipelinePane({
             testId="stage-understand"
           >
             {status.understand === 'pending' && (
-              <p className="text-sm text-mist/70">Language, intent, people, decisions and action items will appear here.</p>
+              <p className="text-sm text-slate-400">Language, intent, people, decisions and action items will appear here.</p>
             )}
             {status.understand === 'running' && (
               <div className="space-y-2">
-                <p className="flex items-center gap-2 text-sm text-fog">
+                <p className="flex items-center gap-2 text-sm text-slate-600">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-glow opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-glow" />
                   </span>
                   Reading between the lines…
                 </p>
-                <div className="h-1.5 w-1/2 overflow-hidden rounded-full bg-white/5">
+                <div className="h-1.5 w-1/2 overflow-hidden rounded-full bg-slate-100">
                   <div className="animate-shimmer h-full w-full" />
                 </div>
               </div>
             )}
             {status.understand === 'done' && understanding && <UnderstandingCard understanding={understanding} />}
             {status.understand === 'error' && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-2.5 text-sm text-rose-100">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
                 <span>{error?.stage === 'understand' ? error.message : 'Could not understand the transcript.'}</span>
                 <button
                   type="button"
                   data-testid="retry-button"
                   onClick={onRetry}
-                  className="rounded-full border border-rose-glow/40 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-rose-100 transition hover:bg-white/[0.12]"
+                  className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                 >
                   Retry
                 </button>
@@ -334,31 +334,31 @@ export function PipelinePane({
             testId="stage-plan"
           >
             {status.plan === 'pending' && (
-              <p className="text-sm text-mist/70">The document outline will appear here.</p>
+              <p className="text-sm text-slate-400">The document outline will appear here.</p>
             )}
             {status.plan === 'running' && (
               <div className="space-y-2">
-                <p className="flex items-center gap-2 text-sm text-fog">
+                <p className="flex items-center gap-2 text-sm text-slate-600">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-glow opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-glow" />
                   </span>
                   Shaping the outline…
                 </p>
-                <div className="h-1.5 w-1/3 overflow-hidden rounded-full bg-white/5">
+                <div className="h-1.5 w-1/3 overflow-hidden rounded-full bg-slate-100">
                   <div className="animate-shimmer h-full w-full" />
                 </div>
               </div>
             )}
             {status.plan === 'done' && plan && <PlanCard plan={plan} />}
             {status.plan === 'error' && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-2.5 text-sm text-rose-100">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
                 <span>{error?.stage === 'plan' ? error.message : 'Could not plan the document.'}</span>
                 <button
                   type="button"
                   data-testid="retry-button"
                   onClick={onRetry}
-                  className="rounded-full border border-rose-glow/40 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-rose-100 transition hover:bg-white/[0.12]"
+                  className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                 >
                   Retry
                 </button>
@@ -374,7 +374,7 @@ export function PipelinePane({
             testId="stage-write"
             isLast
           >
-            <p className="text-sm text-fog">
+            <p className="text-sm text-slate-600">
               {status.write === 'pending' && 'The polished document will stream into the note above.'}
               {status.write === 'running' && 'Streaming the corrected note above…'}
               {status.write === 'done' && 'Corrected note ready above. Edit it, copy it, or ask AI to adjust it.'}
@@ -385,16 +385,16 @@ export function PipelinePane({
           {hasMetas && <RoutingReceipt meta={metas} />}
 
           {events && events.length > 0 && (
-            <div className="animate-rise rounded-2xl border border-white/[0.07] bg-black/25 p-4 backdrop-blur-xl">
-              <h3 className="text-xs font-semibold text-mist">Pipeline timeline</h3>
-              <ol data-testid="pipeline-timeline" className="mt-2 space-y-1 font-mono text-[11px] text-fog/90">
+            <div className="animate-rise rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <h3 className="text-xs font-semibold text-slate-500">Pipeline timeline</h3>
+              <ol data-testid="pipeline-timeline" className="mt-2 space-y-1 font-mono text-[11px] text-slate-700">
                 {events.map((event, i) => (
                   <li key={i} className="flex gap-2.5">
-                    <span className="w-12 shrink-0 text-mist/60">
+                    <span className="w-12 shrink-0 text-slate-400">
                       +{((event.at - events[0].at) / 1000).toFixed(1)}s
                     </span>
-                    <span className="font-semibold text-cyan-100/90">{event.type}</span>
-                    {event.detail && <span className="truncate text-mist">· {event.detail}</span>}
+                    <span className="font-semibold text-cyan-700">{event.type}</span>
+                    {event.detail && <span className="truncate text-slate-500">· {event.detail}</span>}
                   </li>
                 ))}
               </ol>

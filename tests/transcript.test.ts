@@ -3,6 +3,7 @@ import {
   formatTranscriptForPrompt,
   hasContent,
   parsePastedTranscript,
+  splitTranscriptText,
   truncateTurns,
 } from '@/lib/transcript';
 
@@ -20,6 +21,18 @@ describe('parsePastedTranscript', () => {
 
   it('returns empty for whitespace input', () => {
     expect(parsePastedTranscript('   \n  ')).toEqual([]);
+  });
+});
+
+describe('splitTranscriptText', () => {
+  it('splits transcribed text into sentence turns', () => {
+    expect(
+      splitTranscriptText('We launch on December 28. Arjun fixes the bug by Friday.\nThank you!'),
+    ).toEqual(['We launch on December 28.', 'Arjun fixes the bug by Friday.', 'Thank you!']);
+  });
+
+  it('returns an empty list for blank text', () => {
+    expect(splitTranscriptText('   \n  ')).toEqual([]);
   });
 });
 

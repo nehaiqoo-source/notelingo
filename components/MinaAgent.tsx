@@ -19,6 +19,7 @@ export interface MinaAgentProps {
   listening: boolean;
   micSupported: boolean;
   onToggleMic: () => void;
+  statusOverride?: string | null;
 }
 
 export default function MinaAgent({
@@ -27,6 +28,7 @@ export default function MinaAgent({
   listening,
   micSupported,
   onToggleMic,
+  statusOverride,
 }: MinaAgentProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
@@ -186,34 +188,34 @@ export default function MinaAgent({
           onClick={onToggleMic}
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
             listening
-              ? 'border-rose-glow/50 bg-rose-glow/15 text-rose-100 hover:bg-rose-glow/25'
-              : 'border-violet-glow/40 bg-gradient-to-r from-violet-glow/25 to-cyan-glow/20 text-white hover:from-violet-glow/35 hover:to-cyan-glow/30'
+              ? 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700'
+              : 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700'
           }`}
         >
           <span aria-hidden>{listening ? '⏹' : '🎙'}</span>
           {listening ? 'Stop listening' : 'Start speaking'}
         </button>
         {showTimer && (
-          <p data-testid="consult-timer" className="font-mono text-xs font-semibold text-fog">
+          <p data-testid="consult-timer" className="font-mono text-xs font-semibold text-slate-600">
             {mm}:{ss}
           </p>
         )}
       </div>
 
-      <p data-testid="assistant-status" className="max-w-[260px] text-center text-xs leading-relaxed text-mist">
-        {ASSISTANT_TEXT[state]}
+      <p data-testid="assistant-status" className="max-w-[260px] text-center text-xs leading-relaxed text-slate-500">
+        {statusOverride ?? ASSISTANT_TEXT[state]}
       </p>
 
       {!micSupported && (
         <p
           data-testid="mic-unsupported"
-          className="rounded-xl border border-amber-glow/25 bg-amber-glow/[0.08] px-3.5 py-2.5 text-sm text-amber-100"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
         >
           Speech recognition is not supported in this browser. Use Paste Transcript instead (Chrome or Edge works best).
         </p>
       )}
 
-      <p data-testid="consent-notice" className="border-l-2 border-white/10 pl-3 text-[11px] leading-relaxed text-mist/80">
+      <p data-testid="consent-notice" className="border-l-2 border-slate-200 pl-3 text-[11px] leading-relaxed text-slate-500">
         AI transcription: audio stays in your browser and only text is sent to Fireworks. Make sure everyone in the room
         consents before recording. Language is detected automatically.
       </p>

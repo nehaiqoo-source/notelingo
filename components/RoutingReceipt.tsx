@@ -28,16 +28,16 @@ export function RoutingReceipt({ meta }: { meta: ReceiptMeta }) {
   return (
     <div
       data-testid="routing-receipt"
-      className="animate-rise rounded-2xl border border-violet-glow/20 bg-gradient-to-br from-violet-glow/[0.08] via-transparent to-cyan-glow/[0.06] p-4 backdrop-blur-xl"
+      className="animate-rise rounded-2xl border border-violet-200 bg-violet-50/60 p-4"
     >
       <div className="flex flex-wrap items-center gap-2.5">
         <span className="rounded-full bg-gradient-to-r from-violet-glow to-cyan-glow px-3 py-1 text-[11px] font-semibold text-white">
           Served via Nexus Auto
         </span>
-        <span data-testid="receipt-totals" className="font-mono text-xs text-fog">
+        <span data-testid="receipt-totals" className="font-mono text-xs text-slate-700">
           {totals.tokens} tokens · {(totals.latency / 1000).toFixed(1)}s total
         </span>
-        <p data-testid="prompt-version" className="ml-auto font-mono text-[10px] text-mist/70">
+        <p data-testid="prompt-version" className="ml-auto font-mono text-[10px] text-slate-400">
           Prompt v{PROMPT_VERSION}
         </p>
       </div>
@@ -45,10 +45,10 @@ export function RoutingReceipt({ meta }: { meta: ReceiptMeta }) {
         {stages.map((k) => {
           const m = meta[k]!;
           return (
-            <div key={k} className="rounded-xl border border-white/[0.07] bg-ink/40 px-3 py-2">
-              <p className="text-[11px] font-medium text-mist">{STAGE_LABEL[k]}</p>
-              <p className="truncate font-mono text-[12px] font-semibold text-cyan-100">{m.servedModel}</p>
-              <p className="font-mono text-[11px] text-mist">
+            <div key={k} className="rounded-xl border border-violet-100 bg-white px-3 py-2">
+              <p className="text-[11px] font-medium text-slate-500">{STAGE_LABEL[k]}</p>
+              <p className="truncate font-mono text-[12px] font-semibold text-cyan-700">{m.servedModel}</p>
+              <p className="font-mono text-[11px] text-slate-500">
                 {m.latencyMs} ms · {m.usage.totalTokens} tokens
               </p>
             </div>

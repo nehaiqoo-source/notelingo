@@ -12,13 +12,13 @@ export interface NotesSidebarProps {
 
 export function NotesSidebar({ notes, activeNoteId, onNewNote, onSelectNote }: NotesSidebarProps) {
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.07] bg-black/25 backdrop-blur-xl lg:flex print:hidden">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-50/80 backdrop-blur-xl lg:flex print:hidden">
       <div className="px-4 pt-5">
         <button
           type="button"
           data-testid="new-note"
           onClick={onNewNote}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-sm font-semibold text-white transition hover:border-violet-glow/50 hover:bg-violet-glow/[0.12]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-violet-300 hover:bg-violet-50"
         >
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
             <path d="M8 3v10M3 8h10" strokeLinecap="round" />
@@ -28,9 +28,9 @@ export function NotesSidebar({ notes, activeNoteId, onNewNote, onSelectNote }: N
       </div>
 
       <div className="mt-6 flex min-h-0 flex-1 flex-col px-3">
-        <h2 className="px-2 text-xs font-semibold text-mist">Notes</h2>
+        <h2 className="px-2 text-xs font-semibold text-slate-500">Notes</h2>
         {notes.length === 0 ? (
-          <p className="mt-2 px-2 text-xs leading-relaxed text-mist/60">
+          <p className="mt-2 px-2 text-xs leading-relaxed text-slate-400">
             Your generated notes will collect here for this session.
           </p>
         ) : (
@@ -46,12 +46,12 @@ export function NotesSidebar({ notes, activeNoteId, onNewNote, onSelectNote }: N
                     onClick={() => onSelectNote(note.id)}
                     className={`w-full rounded-xl px-3 py-2.5 text-left transition ${
                       active
-                        ? 'bg-white/[0.08] ring-1 ring-white/15'
-                        : 'hover:bg-white/[0.04]'
+                        ? 'bg-violet-50 ring-1 ring-violet-200'
+                        : 'hover:bg-white'
                     }`}
                   >
-                    <span className="block truncate text-sm font-medium text-fog">{note.title}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-mist">
+                    <span className="block truncate text-sm font-medium text-slate-800">{note.title}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-slate-500">
                       {getTemplate(note.templateId).label} ·{' '}
                       {new Date(note.createdAt).toLocaleTimeString([], {
                         hour: '2-digit',
@@ -66,7 +66,7 @@ export function NotesSidebar({ notes, activeNoteId, onNewNote, onSelectNote }: N
         )}
       </div>
 
-      <p className="border-t border-white/[0.06] px-4 py-3 text-[11px] leading-relaxed text-mist/60">
+      <p className="border-t border-slate-200 px-4 py-3 text-[11px] leading-relaxed text-slate-400">
         Notes stay in this browser session. Nothing is stored on a server.
       </p>
     </aside>

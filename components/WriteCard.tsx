@@ -74,14 +74,14 @@ export function WriteCard({
     <div className="space-y-4">
       {status === 'running' && !hasText && (
         <div className="space-y-2.5">
-          <p className="flex items-center gap-2 text-sm text-fog">
+          <p className="flex items-center gap-2 text-sm text-slate-600">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-glow opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-glow" />
             </span>
             Writing your document…
           </p>
-          <div className="h-3 w-2/3 overflow-hidden rounded-full bg-white/5">
+          <div className="h-3 w-2/3 overflow-hidden rounded-full bg-slate-100">
             <div className="animate-shimmer h-full w-full" />
           </div>
         </div>
@@ -111,14 +111,14 @@ export function WriteCard({
 
       {status === 'done' && hasText && onAdjust && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs text-mist">Adjust with AI</span>
+          <span className="mr-1 text-xs text-slate-500">Adjust with AI</span>
           {ADJUSTMENTS.map((adj) => (
             <button
               key={adj.id}
               type="button"
               data-testid={`adjust-${adj.id}`}
               onClick={() => onAdjust(adj.instruction)}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-fog transition hover:border-violet-glow/50 hover:bg-violet-glow/[0.12] hover:text-white"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700"
             >
               {adj.label}
             </button>
@@ -128,11 +128,11 @@ export function WriteCard({
 
       {status === 'done' && meta && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-mint/25 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
             Document ready in {(meta.latencyMs / 1000).toFixed(1)}s
           </span>
           {typeof ttftMs === 'number' && (
-            <span className="rounded-full border border-cyan-glow/25 bg-cyan-glow/10 px-3 py-1 text-xs font-medium text-cyan-200">
+            <span className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-medium text-cyan-800">
               First words in {(ttftMs / 1000).toFixed(1)}s
             </span>
           )}
@@ -141,8 +141,8 @@ export function WriteCard({
               data-testid="output-check"
               className={`rounded-full px-3 py-1 text-xs font-medium ${
                 outputCheck.ok
-                  ? 'border border-mint/25 bg-mint/10 text-mint'
-                  : 'border border-amber-glow/35 bg-amber-glow/10 text-amber-200'
+                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border border-amber-300 bg-amber-50 text-amber-800'
               }`}
             >
               {outputCheck.ok
@@ -156,7 +156,7 @@ export function WriteCard({
                 type="button"
                 data-testid="edit-button"
                 onClick={() => setEditing((v) => !v)}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/25 hover:bg-white/[0.08]"
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 {editing ? 'Done' : 'Edit'}
               </button>
@@ -166,7 +166,7 @@ export function WriteCard({
               data-testid="copy-button"
               disabled={!hasText}
               onClick={handleCopy}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/25 hover:bg-white/[0.08] disabled:opacity-40"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40"
             >
               Copy
             </button>
@@ -175,7 +175,7 @@ export function WriteCard({
               data-testid="download-button"
               disabled={!hasText}
               onClick={handleDownload}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/25 hover:bg-white/[0.08] disabled:opacity-40"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40"
             >
               Download .md
             </button>
@@ -184,7 +184,7 @@ export function WriteCard({
               data-testid="print-button"
               disabled={!hasText}
               onClick={handlePrint}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/25 hover:bg-white/[0.08] disabled:opacity-40"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40"
             >
               Print
             </button>
@@ -195,14 +195,14 @@ export function WriteCard({
       {status === 'error' && (
         <div
           data-testid="write-error"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-2.5 text-sm text-rose-100"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800"
         >
           <span>{error ?? 'Could not write the document. Please try again.'}</span>
           <button
             type="button"
             data-testid="retry-button"
             onClick={onRetry}
-            className="rounded-full border border-rose-glow/40 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-rose-100 transition hover:bg-white/[0.12]"
+            className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
           >
             Retry
           </button>

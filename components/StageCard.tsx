@@ -14,10 +14,10 @@ export interface StageCardProps {
 }
 
 const NODE_STYLE: Record<StageStatus, string> = {
-  pending: 'border-white/15 bg-ink-2 text-mist',
+  pending: 'border-slate-200 bg-white text-slate-500',
   running: 'border-transparent bg-gradient-to-br from-violet-glow to-cyan-glow text-white shadow-[0_0_22px_-4px_rgba(124,108,255,0.8)]',
-  done: 'border-mint/40 bg-mint/15 text-mint',
-  error: 'border-rose-glow/50 bg-rose-glow/15 text-rose-200',
+  done: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  error: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
 const STATUS_TEXT: Record<StageStatus, string> = {
@@ -35,11 +35,11 @@ const STATUS_DOT: Record<StageStatus, string> = {
 };
 
 const PANEL_STYLE: Record<StageStatus, string> = {
-  pending: 'border-white/[0.07] bg-white/[0.02]',
+  pending: 'border-slate-200 bg-white',
   running:
-    'border-violet-glow/40 bg-gradient-to-b from-violet-glow/[0.12] to-transparent bg-panel/80 shadow-[0_0_40px_-18px_rgba(124,108,255,0.55)]',
-  done: 'border-white/10 bg-panel/60',
-  error: 'border-rose-glow/30 bg-rose-glow/[0.05]',
+    'border-violet-300 bg-violet-50/70 shadow-[0_10px_30px_-18px_rgba(109,93,252,0.45)]',
+  done: 'border-slate-200 bg-white shadow-sm',
+  error: 'border-rose-200 bg-rose-50/70',
 };
 
 export function StageCard({ step, title, status, elapsedMs, testId, children, isLast }: StageCardProps) {
@@ -51,10 +51,10 @@ export function StageCard({ step, title, status, elapsedMs, testId, children, is
           aria-hidden
           className={`absolute left-[15px] top-9 bottom-[-20px] w-px ${
             status === 'done'
-              ? 'bg-gradient-to-b from-mint/60 to-white/10'
+              ? 'bg-gradient-to-b from-emerald-300 to-slate-200'
               : status === 'running'
                 ? 'animate-shimmer'
-                : 'bg-white/10'
+                : 'bg-slate-200'
           }`}
         />
       )}
@@ -77,13 +77,13 @@ export function StageCard({ step, title, status, elapsedMs, testId, children, is
         className={`rounded-2xl border px-5 py-4 backdrop-blur-xl transition-colors ${PANEL_STYLE[status]}`}
       >
         <header className="flex items-center gap-2.5">
-          <h2 className="text-[15px] font-semibold tracking-tight text-white">{title}</h2>
-          <span className="flex items-center gap-1.5 text-xs text-mist">
+          <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>
+          <span className="flex items-center gap-1.5 text-xs text-slate-500">
             <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} aria-hidden />
             {STATUS_TEXT[status]}
           </span>
           {typeof elapsedMs === 'number' && status === 'done' && (
-            <span className="ml-auto rounded-full bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] text-fog">
+            <span className="ml-auto rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600">
               {(elapsedMs / 1000).toFixed(1)}s
             </span>
           )}

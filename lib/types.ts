@@ -143,7 +143,7 @@ export type StageKey = 'understand' | 'plan' | 'write';
 
 export type StageStatus = 'pending' | 'running' | 'done' | 'error';
 
-export type InputMode = 'mic' | 'paste' | 'samples';
+export type InputMode = 'mic' | 'paste' | 'samples' | 'upload';
 
 export type WriteStreamEvent =
   | { type: 'delta'; text: string }

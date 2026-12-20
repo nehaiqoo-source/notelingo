@@ -10,6 +10,25 @@ export function parsePastedTranscript(text: string): Turn[] {
   return turns;
 }
 
+/** Splits a block of transcribed text into short turns (lines, then sentences). */
+export function splitTranscriptText(text: string): string[] {
+  const lines = text
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const parts: string[] = [];
+  for (const line of lines) {
+    const sentences = line
+      .split(/(?<=[.!?।])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const sentence of sentences) {
+      parts.push(sentence.charAt(0).toUpperCase() + sentence.slice(1));
+    }
+  }
+  return parts;
+}
+
 export function hasContent(turns: { text: string }[]): boolean {
   return turns.some((t) => t.text.trim().length > 0);
 }

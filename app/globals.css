@@ -7,24 +7,24 @@
 }
 
 @theme {
-  --color-ink: #0b0e17;
-  --color-ink-2: #0f1421;
-  --color-panel: #121828;
-  --color-panel-2: #171f33;
-  --color-rail: #232d45;
-  --color-mist: #8b95ad;
-  --color-fog: #c6cde0;
-  --color-violet-glow: #7c6cff;
-  --color-cyan-glow: #4cc9f0;
-  --color-amber-glow: #ffb454;
-  --color-mint: #3ddc97;
-  --color-rose-glow: #ff6b81;
+  --color-ink: #ffffff;
+  --color-ink-2: #f8fafc;
+  --color-panel: #ffffff;
+  --color-panel-2: #f8fafc;
+  --color-rail: #e2e8f0;
+  --color-mist: #64748b;
+  --color-fog: #334155;
+  --color-violet-glow: #6d5dfc;
+  --color-cyan-glow: #0891b2;
+  --color-amber-glow: #d97706;
+  --color-mint: #059669;
+  --color-rose-glow: #e11d48;
   --color-paper: #f7f5ef;
   --color-paper-ink: #1c2130;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
@@ -34,30 +34,30 @@ body {
 }
 
 body {
-  color: #e8ecf5;
+  color: #1e293b;
 }
 
 ::selection {
-  background: rgba(124, 108, 255, 0.45);
-  color: #fff;
+  background: rgba(109, 93, 252, 0.18);
+  color: #1e293b;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-cyan-glow);
+  outline: 2px solid var(--color-violet-glow);
   outline-offset: 2px;
 }
 
 /* Subtle scrollbars that fit the dark workspace */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2a3550 transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #2a3550;
+  background: #cbd5e1;
   border-radius: 999px;
 }
 *::-webkit-scrollbar-track {
@@ -67,10 +67,9 @@ body {
 /* Ambient studio backdrop */
 .studio-bg {
   background:
-    radial-gradient(1100px 520px at 8% -8%, rgba(124, 108, 255, 0.16), transparent 60%),
-    radial-gradient(900px 480px at 96% 0%, rgba(76, 201, 240, 0.1), transparent 62%),
-    radial-gradient(700px 500px at 50% 110%, rgba(124, 108, 255, 0.08), transparent 65%),
-    var(--color-ink);
+    radial-gradient(1100px 520px at 8% -8%, rgba(109, 93, 252, 0.07), transparent 60%),
+    radial-gradient(900px 480px at 96% 0%, rgba(8, 145, 178, 0.06), transparent 62%),
+    #ffffff;
 }
 
 /* Paper sheet used for the final document */
@@ -79,9 +78,8 @@ body {
     linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0)),
     var(--color-paper);
   color: var(--color-paper-ink);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 24px 60px -28px rgba(0, 0, 0, 0.85);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 18px 40px -28px rgba(15, 23, 42, 0.35);
 }
 
 .paper-sheet .md-body h1,
@@ -317,29 +315,29 @@ body {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(124, 108, 255, 0.26), transparent 60%),
-    radial-gradient(ellipse at 50% 72%, rgba(76, 201, 240, 0.14), transparent 60%);
+    radial-gradient(ellipse at 50% 28%, rgba(109, 93, 252, 0.14), transparent 60%),
+    radial-gradient(ellipse at 50% 72%, rgba(8, 145, 178, 0.1), transparent 60%);
   filter: blur(6px);
   transition: background 0.4s ease;
 }
 .mina-agent[data-state='listening'] .mina-glow {
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(124, 108, 255, 0.45), transparent 62%),
-    radial-gradient(ellipse at 50% 72%, rgba(76, 201, 240, 0.3), transparent 60%);
+    radial-gradient(ellipse at 50% 28%, rgba(109, 93, 252, 0.24), transparent 62%),
+    radial-gradient(ellipse at 50% 72%, rgba(8, 145, 178, 0.16), transparent 60%);
 }
 .mina-agent[data-state='thinking'] .mina-glow {
   background: radial-gradient(ellipse at 50% 30%, rgba(124, 108, 255, 0.32), transparent 62%);
 }
 .mina-agent[data-state='writing'] .mina-glow {
   background:
-    radial-gradient(ellipse at 50% 58%, rgba(76, 201, 240, 0.32), transparent 62%),
-    radial-gradient(ellipse at 50% 24%, rgba(124, 108, 255, 0.25), transparent 60%);
+    radial-gradient(ellipse at 50% 58%, rgba(8, 145, 178, 0.18), transparent 62%),
+    radial-gradient(ellipse at 50% 24%, rgba(109, 93, 252, 0.14), transparent 60%);
 }
 .mina-agent[data-state='done'] .mina-glow {
-  background: radial-gradient(ellipse at 50% 35%, rgba(61, 220, 151, 0.32), transparent 62%);
+  background: radial-gradient(ellipse at 50% 35%, rgba(5, 150, 105, 0.18), transparent 62%);
 }
 .mina-agent[data-state='error'] .mina-glow {
-  background: radial-gradient(ellipse at 50% 35%, rgba(255, 107, 129, 0.28), transparent 62%);
+  background: radial-gradient(ellipse at 50% 35%, rgba(225, 29, 72, 0.14), transparent 62%);
 }
 .mina-agent[data-state='error'] .mina-body {
   filter: grayscale(0.35) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55));

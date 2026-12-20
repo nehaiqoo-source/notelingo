@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TranscriptPane, type TranscriptPaneProps } from '@/components/TranscriptPane';
 import { SAMPLE_CONSULTS } from '@/lib/samples';
+
+const transcribeMock = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/useAudioTranscription', () => ({
+  useAudioTranscription: () => ({
+    phase: 'idle',
+    progress: 0,
+    error: null,
+    transcribe: transcribeMock,
+    reset: vi.fn(),
+  }),
+}));
 
 const baseProps = (overrides: Partial<TranscriptPaneProps> = {}): TranscriptPaneProps => ({
   mode: 'mic',
@@ -19,6 +30,7 @@ const baseProps = (overrides: Partial<TranscriptPaneProps> = {}): TranscriptPane
   onLoadSample: vi.fn(),
   onPasteChange: vi.fn(),
   onModeChange: vi.fn(),
+  onAudioTranscript: vi.fn(),
   ...overrides,
 });
 
@@ -110,6 +122,23 @@ describe('TranscriptPane', () => {
     rerender(<TranscriptPane {...baseProps({ onToggleMic, listening: true })} />);
     expect(screen.getByTestId('mic-toggle').textContent).toMatch(/Stop listening/);
     expect(screen.queryByTestId('mic-lang')).toBeNull();
+  });
+
+  it('transcribes an uploaded audio file and hands the text to the app', async () => {
+    transcribeMock.mockReset();
+    transcribeMock.mockResolvedValue('We launch on December 28. Arjun fixes the bug by Friday.');
+    const onAudioTranscript = vi.fn();
+    render(<TranscriptPane {...baseProps({ mode: 'upload', onAudioTranscript })} />);
+    const file = new File(['fake-audio'], 'meeting.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(screen.getByTestId('audio-input'), { target: { files: [file] } });
+    expect(screen.getByText('meeting.mp3')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('transcribe-button'));
+    await waitFor(() =>
+      expect(onAudioTranscript).toHaveBeenCalledWith(
+        'We launch on December 28. Arjun fixes the bug by Friday.',
+      ),
+    );
+    expect(transcribeMock).toHaveBeenCalledWith(file);
   });
 
   it('switches input modes and loads a sample', () => {
