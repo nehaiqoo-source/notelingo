@@ -45,6 +45,10 @@ const INITIAL_STATUS: Record<StageKey, StageStatus> = {
   write: 'pending',
 };
 
+// After the speaker pauses (or stops the mic), wait this long for silence and then
+// automatically write the corrected note in the right tab.
+const AUTO_RUN_SILENCE_MS = 1400;
+
 export default function Home() {
   // Render the interactive workspace only after hydration so browser extensions that
   // rewrite the SSR HTML (e.g. injecting bis_skin_checked) cannot cause hydration mismatches.
@@ -85,6 +89,8 @@ export default function Home() {
   const gateRef = useRef(createRequestGate());
   const abortRef = useRef<AbortController | null>(null);
   const turnSeqRef = useRef(0);
+  const lastRunSignatureRef = useRef<string | null>(null);
+  const runningRef = useRef(false);
 
   const nextTurnId = () => {
     turnSeqRef.current += 1;
@@ -247,6 +253,7 @@ export default function Home() {
     ) => {
       const cleaned = turns.map(({ text }) => ({ text: text.trim() })).filter((t) => t.text.length > 0);
       if (cleaned.length === 0) return;
+      lastRunSignatureRef.current = cleaned.map((t) => t.text).join('\n');
 
       const existingUnderstanding = understanding;
       const canReuse =
@@ -649,6 +656,51 @@ export default function Home() {
     ],
   );
 
+  // Auto-write: when the speaker pauses while the mic is still on, wait for silence
+  // and then write the corrected note in the right tab automatically.
+  useEffect(() => {
+    runningRef.current =
+      status.understand === 'running' || status.plan === 'running' || status.write === 'running';
+  }, [status]);
+
+  useEffect(() => {
+    if (!speech.listening) return;
+    const sig = turns
+      .map((t) => t.text.trim())
+      .filter(Boolean)
+      .join('\n');
+    if (!sig || lastRunSignatureRef.current === sig) return;
+    const timer = setTimeout(() => {
+      if (!speech.listening || runningRef.current) return;
+      const currentSig = turns
+        .map((t) => t.text.trim())
+        .filter(Boolean)
+        .join('\n');
+      if (!currentSig || lastRunSignatureRef.current === currentSig) return;
+      void runPipeline(false);
+    }, AUTO_RUN_SILENCE_MS);
+    return () => clearTimeout(timer);
+  }, [speech.listening, speech.interimText, turns, runPipeline]);
+
+  const handleToggleMic = useCallback(() => {
+    if (speech.listening) {
+      speech.stop();
+      const sig = turns
+        .map((t) => t.text.trim())
+        .filter(Boolean)
+        .join('\n');
+      if (sig && lastRunSignatureRef.current !== sig) {
+        void runPipeline(false);
+      }
+    } else {
+      speech.start();
+    }
+  }, [speech, turns, runPipeline]);
+
+  const handleRun = useCallback(() => {
+    void runPipeline(false);
+  }, [runPipeline]);
+
   const handleTemplateChange = useCallback(
     (next: TemplateId) => {
       setTemplateId(next);
@@ -672,6 +724,7 @@ export default function Home() {
   const handleLoadSample = useCallback((sample: SampleTranscript) => {
     abortRef.current?.abort();
     gateRef.current.next();
+    lastRunSignatureRef.current = null;
     setActiveNoteId(null);
     setTurns(sample.turns.map((t) => ({ ...t, id: nextTurnId() })));
     setUnderstanding(null);
@@ -694,6 +747,7 @@ export default function Home() {
     if (speech.listening) speech.stop();
     abortRef.current?.abort();
     gateRef.current.next();
+    lastRunSignatureRef.current = null;
     setActiveNoteId(null);
     setTurns([]);
     setPasteText('');
@@ -720,6 +774,7 @@ export default function Home() {
       if (speech.listening) speech.stop();
       abortRef.current?.abort();
       gateRef.current.next();
+      lastRunSignatureRef.current = note.turns.map((t) => t.text.trim()).filter(Boolean).join('\n');
       setActiveNoteId(note.id);
       setTurns(note.turns.map((t, i) => ({ id: `turn-${Date.now()}-${i}`, text: t.text })));
       setUnderstanding(note.understanding);
@@ -872,7 +927,7 @@ export default function Home() {
               micError={speech.error}
               assistantState={assistantState}
               speakTick={speakTick}
-              onToggleMic={() => (speech.listening ? speech.stop() : speech.start())}
+              onToggleMic={handleToggleMic}
               onAddTurn={handleAddTurn}
               onUpdateTurn={handleUpdateTurn}
               onDeleteTurn={handleDeleteTurn}
@@ -894,7 +949,7 @@ export default function Home() {
                 error={pipelineError}
                 stale={resultStale && Boolean(understanding)}
                 canRun={canRun}
-                onRun={() => void runPipeline(false)}
+                onRun={handleRun}
                 onRetry={handleRetry}
                 onPrint={handlePrint}
                 onTextChange={setDocumentText}

@@ -83,6 +83,26 @@ function standardFetch(overrides?: {
   return { fetchMock, calls };
 }
 
+class FakeRecognition {
+  static instances: FakeRecognition[] = [];
+  lang = '';
+  continuous = false;
+  interimResults = false;
+  onresult: ((e: unknown) => void) | null = null;
+  onerror: ((e: unknown) => void) | null = null;
+  onend: (() => void) | null = null;
+  start = vi.fn();
+  stop = vi.fn();
+  constructor() {
+    FakeRecognition.instances.push(this);
+  }
+}
+
+const speechEvent = (transcript: string, isFinal: boolean) => ({
+  resultIndex: 0,
+  results: [Object.assign([{ transcript }], { isFinal })],
+});
+
 async function loadSampleAndRun() {
   fireEvent.click(screen.getByTestId('mode-samples'));
   fireEvent.click(screen.getByTestId('load-en-product-meeting'));
@@ -93,7 +113,11 @@ describe('Home page', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    FakeRecognition.instances = [];
+  });
 
   it('disables the run button on empty transcript and enables after loading a sample', () => {
     render(<Home />);
@@ -488,6 +512,51 @@ describe('Home page', () => {
     } finally {
       delete (window as unknown as Record<string, unknown>).__minaReact;
     }
+  });
+
+  it('streams live interim text below the transcript while speaking', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mic-toggle'));
+    const rec = FakeRecognition.instances[0];
+
+    act(() => rec.onresult?.(speechEvent('We will launch', false)));
+    expect(screen.getByTestId('live-interim').textContent).toContain('We will launch');
+
+    act(() => rec.onresult?.(speechEvent('We will launch on December 28.', true)));
+    expect(screen.queryByTestId('live-interim')).toBeNull();
+    expect(await screen.findByDisplayValue('We will launch on December 28.')).toBeTruthy();
+  });
+
+  it('auto-writes the corrected note when the mic is stopped', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mic-toggle'));
+    const rec = FakeRecognition.instances[0];
+    act(() => rec.onresult?.(speechEvent('We will launch on December 28.', true)));
+    await screen.findByDisplayValue('We will launch on December 28.');
+
+    fireEvent.click(screen.getByTestId('mic-toggle'));
+    await screen.findByText('Document body sentence.');
+    expect(calls.map((c) => c.url)).toEqual(['/api/understand', '/api/plan', '/api/write']);
+  });
+
+  it('auto-writes the corrected note after a silence pause while listening', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mic-toggle'));
+    const rec = FakeRecognition.instances[0];
+    act(() => rec.onresult?.(speechEvent('We will launch on December 28.', true)));
+    await screen.findByDisplayValue('We will launch on December 28.');
+
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/understand')).toBe(true), {
+      timeout: 4000,
+    });
+    await screen.findByText('Document body sentence.');
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
   });
 
   it('shows a stale notice after a turn is edited post-run', async () => {

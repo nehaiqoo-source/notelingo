@@ -72,6 +72,12 @@ describe('TranscriptPane', () => {
     }
   });
 
+  it('shows live interim text at the end of the transcript with a caret', () => {
+    render(<TranscriptPane {...baseProps({ interimText: 'hello wor' })} />);
+    expect(screen.getByTestId('live-interim').textContent).toContain('hello wor');
+    expect(screen.queryByText('No transcript yet.')).toBeNull();
+  });
+
   it('shows the AI/consent disclosure notice in mic mode', () => {
     render(<TranscriptPane {...baseProps()} />);
     const notice = screen.getByTestId('consent-notice').textContent ?? '';

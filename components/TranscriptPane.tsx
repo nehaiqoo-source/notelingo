@@ -94,13 +94,6 @@ export function TranscriptPane({
         </p>
       )}
 
-      {interimText && (
-        <p className="rounded-xl border border-dashed border-violet-glow/30 bg-violet-glow/[0.05] px-3.5 py-2.5 text-sm italic text-fog">
-          {interimText}
-          <span className="animate-caret ml-1 inline-block h-3.5 w-[2px] translate-y-[2px] bg-cyan-glow align-middle" />
-        </p>
-      )}
-
       {mode === 'paste' && (
         <div className="space-y-2.5">
           <textarea
@@ -147,7 +140,7 @@ export function TranscriptPane({
             </span>
           )}
         </h2>
-        {turns.length === 0 && (
+        {turns.length === 0 && !interimText && (
           <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center">
             <p className="text-sm text-mist">No transcript yet.</p>
             <p className="mt-1 text-xs text-mist/60">Start speaking, paste text, or load a sample.</p>
@@ -178,6 +171,17 @@ export function TranscriptPane({
             />
           </div>
         ))}
+        {interimText && (
+          <div
+            data-testid="live-interim"
+            className="rounded-2xl border border-violet-glow/35 bg-violet-glow/[0.07] px-4 py-2.5"
+          >
+            <p className="text-sm leading-relaxed text-fog">
+              {interimText}
+              <span className="animate-caret ml-1 inline-block h-3.5 w-[2px] translate-y-[2px] bg-cyan-glow align-middle" />
+            </p>
+          </div>
+        )}
       </div>
     </section>
   );
