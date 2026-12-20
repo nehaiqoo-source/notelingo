@@ -109,6 +109,26 @@ describe('buildWriteMessages', () => {
     ).toContain('Earlier context here.');
   });
 
+  it('adds the adjustment instruction to the write prompt when provided', () => {
+    const sys = buildWriteMessages({
+      turns,
+      understanding,
+      plan,
+      template: getTemplate('clean'),
+      outputLanguage: 'en',
+      adjustment: 'Make it shorter and tighter',
+    })[0].content;
+    expect(sys).toContain('Make it shorter and tighter');
+    const plain = buildWriteMessages({
+      turns,
+      understanding,
+      plan,
+      template: getTemplate('clean'),
+      outputLanguage: 'en',
+    })[0].content;
+    expect(plain).not.toMatch(/user asked for this revision/i);
+  });
+
   it('asks for native phrasing instead of literal translation in write', () => {
     const sys = buildWriteMessages({
       turns,

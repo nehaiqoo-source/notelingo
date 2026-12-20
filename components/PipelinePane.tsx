@@ -32,6 +32,8 @@ export interface PipelinePaneProps {
   onCopy?: () => void;
   onDownload?: () => void;
   onPrint?: () => void;
+  onTextChange?: (text: string) => void;
+  onAdjust?: (instruction: string) => void;
   redactionOn?: boolean;
   piiMaskedCount?: number;
   contextSummary?: string | null;
@@ -61,6 +63,8 @@ export function PipelinePane({
   onCopy,
   onDownload,
   onPrint,
+  onTextChange,
+  onAdjust,
   redactionOn,
   piiMaskedCount,
   contextSummary,
@@ -279,6 +283,8 @@ export function PipelinePane({
               onPrint={onPrint}
               ttftMs={ttftMs}
               outputCheck={outputCheck}
+              onTextChange={onTextChange}
+              onAdjust={onAdjust}
             />
           )}
         </StageCard>

@@ -106,6 +106,7 @@ export function buildWriteMessages(input: {
   template: TemplatePack;
   outputLanguage: OutputLanguage;
   contextSummary?: string;
+  adjustment?: string;
 }): ChatMessage[] {
   const language = resolveOutputLanguage(input.outputLanguage, input.understanding);
 
@@ -121,6 +122,11 @@ export function buildWriteMessages(input: {
     '- Write natively in that language with natural phrasing and local conventions — not a literal translation.',
     '- Follow the plan outline and the template guidance closely; keep headings and bullets clean and scannable.',
     '- Start directly with the document title as a markdown heading.',
+    ...(input.adjustment
+      ? [
+          `- The user asked for this revision: ${input.adjustment}. Apply it while keeping every fact grounded and the document complete.`,
+        ]
+      : []),
     '',
     `TEMPLATE: ${input.template.label} — ${input.template.description}`,
     `TEMPLATE GUIDANCE: ${input.template.writeGuidance}`,

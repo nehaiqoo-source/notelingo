@@ -86,6 +86,31 @@ export interface PlanRequest extends UnderstandRequest {
 
 export interface WriteRequest extends PlanRequest {
   plan: Plan;
+  adjustment?: string;
+}
+
+export interface OutputCheck {
+  ok: boolean;
+  warnings: string[];
+}
+
+export interface SavedNote {
+  id: string;
+  title: string;
+  templateId: TemplateId;
+  outputLanguage: OutputLanguage;
+  createdAt: number;
+  turns: { text: string }[];
+  understanding: Understanding;
+  plan: Plan;
+  documentText: string;
+  metas: Partial<Record<StageKey, StageMeta>>;
+  ttftMs: number | null;
+  outputCheck: OutputCheck | null;
+  events: PipelineEvent[];
+  contextSummary: string | null;
+  summaryMeta: StageMeta | null;
+  piiMaskedCount: number;
 }
 
 export interface UnderstandResponse {

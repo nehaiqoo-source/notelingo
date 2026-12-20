@@ -97,6 +97,7 @@ export const writeRequestSchema = baseRequestSchema
     templateId: templateIdSchema,
     outputLanguage: outputLanguageSchema,
     plan: planSchema,
+    adjustment: z.string().trim().max(300).optional(),
   })
   .refine(totalUnderCap, capOptions);
 

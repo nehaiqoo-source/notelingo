@@ -409,6 +409,71 @@ describe('Home page', () => {
     expect(screen.getByTestId('live-status').textContent).toMatch(/ready/i);
   });
 
+  it('saves completed notes in the sidebar, supports new note and restoring a note', async () => {
+    standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    const list = screen.getByTestId('notes-list');
+    expect(list.textContent).toContain('Launch Meeting Minutes');
+
+    fireEvent.click(screen.getByTestId('new-note'));
+    expect(screen.queryByText('Document body sentence.')).toBeNull();
+    expect((screen.getByTestId('run-button') as HTMLButtonElement).disabled).toBe(true);
+
+    const noteButton = list.querySelector('button') as HTMLButtonElement;
+    fireEvent.click(noteButton);
+    expect(screen.getByText('Document body sentence.')).toBeTruthy();
+    expect(screen.getByTestId('stage-write').getAttribute('data-status')).toBe('done');
+  });
+
+  it('adjusts the document with AI by re-running only the write stage', async () => {
+    let writeCount = 0;
+    const { calls } = standardFetch({
+      write: () => {
+        writeCount += 1;
+        if (writeCount === 1) {
+          return ndjsonRes([
+            { type: 'delta', text: '# Launch Minutes\n\nDocument body sentence.' },
+            { type: 'meta', meta: meta('glm-5p3', 1200) },
+          ]);
+        }
+        return ndjsonRes([
+          { type: 'delta', text: '# Short version\n\nShort document.' },
+          { type: 'meta', meta: meta('glm-5p3', 600) },
+        ]);
+      },
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    fireEvent.click(screen.getByTestId('adjust-shorter'));
+    await screen.findByText('Short document.');
+
+    expect(calls.filter((c) => c.url === '/api/understand')).toHaveLength(1);
+    expect(calls.filter((c) => c.url === '/api/plan')).toHaveLength(1);
+    const writes = calls.filter((c) => c.url === '/api/write');
+    expect(writes).toHaveLength(2);
+    expect(String(writes[1].body.adjustment)).toMatch(/shorter/i);
+  });
+
+  it('lets the user edit the generated note inline', async () => {
+    standardFetch();
+    render(<Home />);
+    await loadSampleAndRun();
+    await screen.findByText('Document body sentence.');
+
+    fireEvent.click(screen.getByTestId('edit-button'));
+    fireEvent.change(screen.getByTestId('note-editor'), {
+      target: { value: '# Edited Title\n\nEdited body text.' },
+    });
+    fireEvent.click(screen.getByTestId('edit-button'));
+    expect(screen.getByRole('heading', { name: 'Edited Title' })).toBeTruthy();
+    expect(screen.getByText('Edited body text.')).toBeTruthy();
+  });
+
   it('shows a stale notice after a turn is edited post-run', async () => {
     standardFetch();
     render(<Home />);

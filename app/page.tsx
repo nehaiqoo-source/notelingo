@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MarkdownView } from '@/components/MarkdownView';
+import { NotesSidebar } from '@/components/NotesSidebar';
 import { PipelinePane } from '@/components/PipelinePane';
 import { TranscriptPane } from '@/components/TranscriptPane';
-import type { OutputCheck } from '@/components/WriteCard';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { splitTranscriptForContext } from '@/lib/context';
 import { OUTPUT_LANGUAGES } from '@/lib/languages';
@@ -15,10 +15,12 @@ import { TEMPLATE_LIST } from '@/lib/templates';
 import { hasContent } from '@/lib/transcript';
 import type {
   InputMode,
+  OutputCheck,
   OutputLanguage,
   PipelineEvent,
   Plan,
   SampleTranscript,
+  SavedNote,
   StageKey,
   StageMeta,
   StageStatus,
@@ -75,6 +77,9 @@ export default function Home() {
   const [events, setEvents] = useState<PipelineEvent[]>([]);
   const [printMode, setPrintMode] = useState(false);
 
+  const [notes, setNotes] = useState<SavedNote[]>([]);
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+
   const gateRef = useRef(createRequestGate());
   const abortRef = useRef<AbortController | null>(null);
   const turnSeqRef = useRef(0);
@@ -115,6 +120,117 @@ export default function Home() {
       setMetas((prev) => ({ ...prev, write: event.meta }));
     }
   }, []);
+
+  const saveNote = useCallback((note: SavedNote) => {
+    setNotes((prev) => {
+      const exists = prev.some((n) => n.id === note.id);
+      return exists ? prev.map((n) => (n.id === note.id ? note : n)) : [note, ...prev];
+    });
+    setActiveNoteId(note.id);
+  }, []);
+
+  const streamWriteResponse = useCallback(
+    async (args: {
+      writeRes: Response;
+      signal: AbortSignal;
+      isLatest: () => boolean;
+      record: (type: string, detail?: string) => void;
+      writeStartedAt: number;
+    }): Promise<{
+      aborted: boolean;
+      ok: boolean;
+      fullText: string;
+      meta: StageMeta | null;
+      error: string | null;
+      ttft: number | null;
+    }> => {
+      const { writeRes, signal, isLatest, record, writeStartedAt } = args;
+      const reader = writeRes.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let streamError: string | null = null;
+      let sawMeta = false;
+      let fullText = '';
+      let writeMeta: StageMeta | null = null;
+      let firstTokenRecorded = false;
+      let ttft: number | null = null;
+
+      const processLine = (line: string) => {
+        if (streamError) return;
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let event: WriteStreamEvent;
+        try {
+          event = JSON.parse(trimmed) as WriteStreamEvent;
+        } catch {
+          return;
+        }
+        if (event.type === 'error') {
+          streamError = event.error;
+          return;
+        }
+        if (event.type === 'delta') {
+          if (!firstTokenRecorded) {
+            firstTokenRecorded = true;
+            ttft = Date.now() - writeStartedAt;
+            setTtftMs(ttft);
+            record('write.first_token', `${ttft}ms`);
+          }
+          fullText += event.text;
+        }
+        if (event.type === 'meta') {
+          sawMeta = true;
+          writeMeta = event.meta;
+        }
+        applyStreamEvent(event);
+      };
+
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (!isLatest() || signal.aborted) {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore
+            }
+            return { aborted: true, ok: false, fullText, meta: writeMeta, error: null, ttft };
+          }
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let newlineIndex = buffer.indexOf('\n');
+          while (newlineIndex !== -1) {
+            const line = buffer.slice(0, newlineIndex);
+            buffer = buffer.slice(newlineIndex + 1);
+            if (!isLatest()) {
+              return { aborted: true, ok: false, fullText, meta: writeMeta, error: null, ttft };
+            }
+            processLine(line);
+            newlineIndex = buffer.indexOf('\n');
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim() && isLatest()) processLine(buffer);
+      } catch {
+        if (!isLatest() || signal.aborted) {
+          return { aborted: true, ok: false, fullText, meta: writeMeta, error: null, ttft };
+        }
+        streamError = 'The connection was interrupted. Please try again.';
+      }
+
+      if (!isLatest()) {
+        return { aborted: true, ok: false, fullText, meta: writeMeta, error: null, ttft };
+      }
+      if (!streamError && !sawMeta) {
+        streamError = 'The connection was interrupted. Please try again.';
+      }
+      if (streamError) {
+        return { aborted: false, ok: false, fullText, meta: writeMeta, error: streamError, ttft };
+      }
+      return { aborted: false, ok: true, fullText, meta: writeMeta, error: null, ttft };
+    },
+    [applyStreamEvent],
+  );
 
   const runPipeline = useCallback(
     async (
@@ -160,6 +276,7 @@ export default function Home() {
 
       let payloadTurns: { text: string }[];
       let summaryForRun: string | undefined;
+      let summaryMetaForRun: StageMeta | null = canReuse ? summaryMeta : null;
 
       if (canReuse) {
         payloadTurns = safeTurns;
@@ -168,6 +285,7 @@ export default function Home() {
         const { recent, older } = splitTranscriptForContext(safeTurns);
         payloadTurns = recent;
         summaryForRun = undefined;
+        summaryMetaForRun = null;
         setContextSummary(null);
         setSummaryMeta(null);
         setContextWarning(null);
@@ -189,29 +307,25 @@ export default function Home() {
             if (!isLatest()) return;
             if (summaryRes.ok && summaryData.summary && summaryData.meta) {
               summaryForRun = summaryData.summary;
+              summaryMetaForRun = summaryData.meta;
               setContextSummary(summaryData.summary);
               setSummaryMeta(summaryData.meta);
-              record(
-                'summarize.done',
-                `${summaryData.meta.servedModel} · ${summaryData.meta.latencyMs}ms`,
-              );
+              record('summarize.done', `${summaryData.meta.servedModel} · ${summaryData.meta.latencyMs}ms`);
             } else {
-              setContextWarning(
-                'Earlier context could not be summarized — using the recent transcript only.',
-              );
+              setContextWarning('Earlier context could not be summarized — using the recent transcript only.');
               record('summarize.failed', summaryData.error ?? 'unknown error');
             }
           } catch {
             if (!isLatest() || signal.aborted) return;
-            setContextWarning(
-              'Earlier context could not be summarized — using the recent transcript only.',
-            );
+            setContextWarning('Earlier context could not be summarized — using the recent transcript only.');
             record('summarize.failed', 'network error');
           }
         }
       }
 
       let currentUnderstanding: Understanding;
+      let understandMeta: StageMeta | undefined = canReuse ? metas.understand : undefined;
+      let planMeta: StageMeta | undefined = canReuse ? metas.plan : undefined;
 
       if (!canReuse) {
         setUnderstanding(null);
@@ -225,10 +339,7 @@ export default function Home() {
           res = await fetch('/api/understand', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              turns: payloadTurns,
-              contextSummary: summaryForRun,
-            }),
+            body: JSON.stringify({ turns: payloadTurns, contextSummary: summaryForRun }),
             signal,
           });
         } catch {
@@ -254,6 +365,7 @@ export default function Home() {
           return;
         }
         currentUnderstanding = data.understanding;
+        understandMeta = data.meta;
         setUnderstanding(currentUnderstanding);
         setMetas((prev) => ({ ...prev, understand: data.meta }));
         setStatus((prev) => ({ ...prev, understand: 'done', plan: 'running' }));
@@ -303,13 +415,13 @@ export default function Home() {
         return;
       }
       const currentPlan = planData.plan;
+      planMeta = planData.meta;
       setPlan(currentPlan);
       setMetas((prev) => ({ ...prev, plan: planData.meta }));
       setStatus((prev) => ({ ...prev, plan: 'done', write: 'running' }));
       record('plan.done', `${planData.meta.servedModel} · ${planData.meta.latencyMs}ms`);
 
       const writeStartedAt = Date.now();
-      let firstTokenRecorded = false;
       let writeRes: Response;
       try {
         writeRes = await fetch('/api/write', {
@@ -345,93 +457,45 @@ export default function Home() {
         return;
       }
 
-      const reader = writeRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let streamError: string | null = null;
-      let sawMeta = false;
-      let fullText = '';
-      let writeMeta: StageMeta | null = null;
+      const result = await streamWriteResponse({ writeRes, signal, isLatest, record, writeStartedAt });
+      if (result.aborted || !isLatest()) return;
 
-      const processLine = (line: string) => {
-        if (streamError) return;
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        let event: WriteStreamEvent;
-        try {
-          event = JSON.parse(trimmed) as WriteStreamEvent;
-        } catch {
-          return;
-        }
-        if (event.type === 'error') {
-          streamError = event.error;
-          return;
-        }
-        if (event.type === 'delta') {
-          if (!firstTokenRecorded) {
-            firstTokenRecorded = true;
-            const ttft = Date.now() - writeStartedAt;
-            setTtftMs(ttft);
-            record('write.first_token', `${ttft}ms`);
-          }
-          fullText += event.text;
-        }
-        if (event.type === 'meta') {
-          sawMeta = true;
-          writeMeta = event.meta;
-        }
-        applyStreamEvent(event);
-      };
-
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (!isLatest() || signal.aborted) {
-            try {
-              await reader.cancel();
-            } catch {
-              // ignore
-            }
-            return;
-          }
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let newlineIndex = buffer.indexOf('\n');
-          while (newlineIndex !== -1) {
-            const line = buffer.slice(0, newlineIndex);
-            buffer = buffer.slice(newlineIndex + 1);
-            if (!isLatest()) return;
-            processLine(line);
-            newlineIndex = buffer.indexOf('\n');
-          }
-        }
-        buffer += decoder.decode();
-        if (buffer.trim() && isLatest()) processLine(buffer);
-      } catch {
-        if (!isLatest() || signal.aborted) return;
-        streamError = 'The connection was interrupted. Please try again.';
-      }
-
-      if (!isLatest()) return;
-      if (!streamError && !sawMeta) {
-        streamError = 'The connection was interrupted. Please try again.';
-      }
-      if (streamError) {
+      if (!result.ok) {
         setStatus((prev) => ({ ...prev, write: 'error' }));
-        setPipelineError({ stage: 'write', message: streamError });
-        record('write.error', streamError);
-      } else {
-        setStatus((prev) => ({ ...prev, write: 'done' }));
-        const check = checkOutput(fullText, { redactionOn: redactPii });
-        setOutputCheck(check);
-        const finalMeta = writeMeta as StageMeta | null;
-        record(
-          'write.done',
-          `${finalMeta?.servedModel ?? 'auto'} · ${finalMeta?.latencyMs ?? 0}ms · ${
-            finalMeta?.usage.totalTokens ?? 0
-          } tokens${check.ok ? '' : ` · ${check.warnings.length} warning(s)`}`,
-        );
+        setPipelineError({ stage: 'write', message: result.error ?? 'Could not write the document. Please try again.' });
+        record('write.error', result.error ?? 'unknown error');
+        return;
       }
+
+      setStatus((prev) => ({ ...prev, write: 'done' }));
+      const check = checkOutput(result.fullText, { redactionOn: redactPii });
+      setOutputCheck(check);
+      record(
+        'write.done',
+        `${result.meta?.servedModel ?? 'auto'} · ${result.meta?.latencyMs ?? 0}ms · ${
+          result.meta?.usage.totalTokens ?? 0
+        } tokens${check.ok ? '' : ` · ${check.warnings.length} warning(s)`}`,
+      );
+
+      const noteId = activeNoteId ?? `note-${Date.now()}`;
+      saveNote({
+        id: noteId,
+        title: currentPlan.title,
+        templateId: template,
+        outputLanguage: language,
+        createdAt: Date.now(),
+        turns: payloadTurns,
+        understanding: currentUnderstanding,
+        plan: currentPlan,
+        documentText: result.fullText,
+        metas: { understand: understandMeta, plan: planMeta, write: result.meta ?? undefined },
+        ttftMs: result.ttft,
+        outputCheck: check,
+        events: [...runEvents],
+        contextSummary: summaryForRun ?? null,
+        summaryMeta: summaryMetaForRun,
+        piiMaskedCount: masked,
+      });
     },
     [
       turns,
@@ -442,7 +506,138 @@ export default function Home() {
       resultStale,
       redactPii,
       contextSummary,
+      summaryMeta,
+      metas.understand,
+      metas.plan,
+      activeNoteId,
       applyStreamEvent,
+      streamWriteResponse,
+      saveNote,
+    ],
+  );
+
+  const runAdjust = useCallback(
+    async (instruction: string) => {
+      if (!understanding || !plan) return;
+      const cleaned = turns.map(({ text }) => ({ text: text.trim() })).filter((t) => t.text.length > 0);
+      if (cleaned.length === 0) return;
+
+      const safeTurns = redactPii ? redactTurns(cleaned).turns : cleaned;
+      const { recent: payloadTurns } = splitTranscriptForContext(safeTurns);
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const signal = controller.signal;
+      const requestId = gateRef.current.next();
+      const isLatest = () => gateRef.current.isLatest(requestId);
+
+      const newEvents: PipelineEvent[] = [];
+      const record = (type: string, detail?: string) => {
+        const event = { at: Date.now(), type, detail };
+        newEvents.push(event);
+        setEvents((prev) => [...prev, event]);
+      };
+      record('adjust.started', instruction);
+
+      setPipelineError(null);
+      setResultStale(false);
+      setOutputCheck(null);
+      setTtftMs(null);
+      setDocumentText('');
+      setStatus((prev) => ({ ...prev, write: 'running' }));
+
+      const writeStartedAt = Date.now();
+      let writeRes: Response;
+      try {
+        writeRes = await fetch('/api/write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            turns: payloadTurns,
+            understanding,
+            plan,
+            templateId,
+            outputLanguage,
+            contextSummary: contextSummary ?? undefined,
+            adjustment: instruction,
+          }),
+          signal,
+        });
+      } catch {
+        if (!isLatest() || signal.aborted) return;
+        setStatus((prev) => ({ ...prev, write: 'error' }));
+        setPipelineError({ stage: 'write', message: 'Could not reach the server. Please try again.' });
+        record('write.error', 'network error');
+        return;
+      }
+      if (!isLatest()) return;
+      if (!writeRes.ok || !writeRes.body) {
+        const data = (await writeRes.json().catch(() => ({}))) as { error?: string };
+        if (!isLatest()) return;
+        setStatus((prev) => ({ ...prev, write: 'error' }));
+        setPipelineError({
+          stage: 'write',
+          message: data.error ?? 'Could not write the document. Please try again.',
+        });
+        record('write.error', data.error ?? 'invalid response');
+        return;
+      }
+
+      const result = await streamWriteResponse({ writeRes, signal, isLatest, record, writeStartedAt });
+      if (result.aborted || !isLatest()) return;
+      if (!result.ok) {
+        setStatus((prev) => ({ ...prev, write: 'error' }));
+        setPipelineError({ stage: 'write', message: result.error ?? 'Could not write the document. Please try again.' });
+        record('write.error', result.error ?? 'unknown error');
+        return;
+      }
+
+      setStatus((prev) => ({ ...prev, write: 'done' }));
+      const check = checkOutput(result.fullText, { redactionOn: redactPii });
+      setOutputCheck(check);
+      record(
+        'write.done',
+        `${result.meta?.servedModel ?? 'auto'} · ${result.meta?.latencyMs ?? 0}ms · ${
+          result.meta?.usage.totalTokens ?? 0
+        } tokens${check.ok ? '' : ` · ${check.warnings.length} warning(s)`}`,
+      );
+
+      const noteId = activeNoteId ?? `note-${Date.now()}`;
+      saveNote({
+        id: noteId,
+        title: plan.title,
+        templateId,
+        outputLanguage,
+        createdAt: Date.now(),
+        turns: payloadTurns,
+        understanding,
+        plan,
+        documentText: result.fullText,
+        metas: { ...metas, write: result.meta ?? metas.write },
+        ttftMs: result.ttft,
+        outputCheck: check,
+        events: [...events, ...newEvents],
+        contextSummary,
+        summaryMeta,
+        piiMaskedCount,
+      });
+    },
+    [
+      understanding,
+      plan,
+      turns,
+      redactPii,
+      templateId,
+      outputLanguage,
+      contextSummary,
+      summaryMeta,
+      metas,
+      events,
+      activeNoteId,
+      piiMaskedCount,
+      streamWriteResponse,
+      saveNote,
     ],
   );
 
@@ -469,6 +664,7 @@ export default function Home() {
   const handleLoadSample = useCallback((sample: SampleTranscript) => {
     abortRef.current?.abort();
     gateRef.current.next();
+    setActiveNoteId(null);
     setTurns(sample.turns.map((t) => ({ ...t, id: nextTurnId() })));
     setUnderstanding(null);
     setPlan(null);
@@ -485,6 +681,58 @@ export default function Home() {
     setOutputCheck(null);
     setEvents([]);
   }, []);
+
+  const handleNewNote = useCallback(() => {
+    if (speech.listening) speech.stop();
+    abortRef.current?.abort();
+    gateRef.current.next();
+    setActiveNoteId(null);
+    setTurns([]);
+    setPasteText('');
+    setUnderstanding(null);
+    setPlan(null);
+    setDocumentText('');
+    setMetas({});
+    setStatus(INITIAL_STATUS);
+    setPipelineError(null);
+    setResultStale(false);
+    setPiiMaskedCount(0);
+    setContextSummary(null);
+    setSummaryMeta(null);
+    setContextWarning(null);
+    setTtftMs(null);
+    setOutputCheck(null);
+    setEvents([]);
+  }, [speech]);
+
+  const handleSelectNote = useCallback(
+    (id: string) => {
+      const note = notes.find((n) => n.id === id);
+      if (!note) return;
+      if (speech.listening) speech.stop();
+      abortRef.current?.abort();
+      gateRef.current.next();
+      setActiveNoteId(note.id);
+      setTurns(note.turns.map((t, i) => ({ id: `turn-${Date.now()}-${i}`, text: t.text })));
+      setUnderstanding(note.understanding);
+      setPlan(note.plan);
+      setDocumentText(note.documentText);
+      setMetas(note.metas);
+      setStatus({ understand: 'done', plan: 'done', write: 'done' });
+      setPipelineError(null);
+      setResultStale(false);
+      setTemplateId(note.templateId);
+      setOutputLanguage(note.outputLanguage);
+      setTtftMs(note.ttftMs);
+      setOutputCheck(note.outputCheck);
+      setEvents(note.events);
+      setContextSummary(note.contextSummary);
+      setSummaryMeta(note.summaryMeta);
+      setContextWarning(null);
+      setPiiMaskedCount(note.piiMaskedCount);
+    },
+    [notes, speech],
+  );
 
   const handleModeChange = useCallback(
     (next: InputMode) => {
@@ -527,116 +775,127 @@ export default function Home() {
 
   return (
     <div className="studio-bg min-h-screen text-[#e8ecf5]">
-      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-5 md:px-8 md:py-6 print:hidden">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-glow via-[#8f7bff] to-cyan-glow shadow-[0_10px_30px_-10px_rgba(124,108,255,0.9)]">
-              <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" />
-              </svg>
-            </span>
-            <div>
-              <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-white">NoteLingo</h1>
-              <p className="text-xs text-mist">Speak anything. Watch it understand. Get something great.</p>
+      <div className="mx-auto flex min-h-screen max-w-[1600px]">
+        <NotesSidebar
+          notes={notes}
+          activeNoteId={activeNoteId}
+          onNewNote={handleNewNote}
+          onSelectNote={handleSelectNote}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-5 md:px-8 md:py-6 print:hidden">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-glow via-[#8f7bff] to-cyan-glow shadow-[0_10px_30px_-10px_rgba(124,108,255,0.9)]">
+                <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                  <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" />
+                </svg>
+              </span>
+              <div>
+                <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-white">NoteLingo</h1>
+                <p className="text-xs text-mist">Speak anything. Watch it understand. Get something great.</p>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
-              <span>Template</span>
-              <select
-                data-testid="template-select"
-                value={templateId}
-                onChange={(e) => handleTemplateChange(e.target.value as TemplateId)}
-                className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+                <span>Template</span>
+                <select
+                  data-testid="template-select"
+                  value={templateId}
+                  onChange={(e) => handleTemplateChange(e.target.value as TemplateId)}
+                  className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+                >
+                  {TEMPLATE_LIST.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+                <span>Write in</span>
+                <select
+                  data-testid="output-language-select"
+                  value={outputLanguage}
+                  onChange={(e) => handleOutputLanguageChange(e.target.value as OutputLanguage)}
+                  className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+                >
+                  {OUTPUT_LANGUAGES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label
+                className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/20"
+                title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
               >
-                {TEMPLATE_LIST.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
-              <span>Write in</span>
-              <select
-                data-testid="output-language-select"
-                value={outputLanguage}
-                onChange={(e) => handleOutputLanguageChange(e.target.value as OutputLanguage)}
-                className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
-              >
-                {OUTPUT_LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label
-              className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/20"
-              title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
-            >
-              <input
-                type="checkbox"
-                data-testid="pii-toggle"
-                checked={redactPii}
-                onChange={(e) => setRedactPii(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#7c6cff]"
-              />
-              Redact PII before sending
-            </label>
-          </div>
-        </header>
+                <input
+                  type="checkbox"
+                  data-testid="pii-toggle"
+                  checked={redactPii}
+                  onChange={(e) => setRedactPii(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#7c6cff]"
+                />
+                Redact PII before sending
+              </label>
+            </div>
+          </header>
 
-        <main className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <TranscriptPane
-            mode={mode}
-            turns={turns}
-            pasteText={pasteText}
-            interimText={speech.interimText}
-            listening={speech.listening}
-            micSupported={speech.supported}
-            micError={speech.error}
-            onToggleMic={() => (speech.listening ? speech.stop() : speech.start())}
-            onAddTurn={handleAddTurn}
-            onUpdateTurn={handleUpdateTurn}
-            onDeleteTurn={handleDeleteTurn}
-            onLoadSample={handleLoadSample}
-            onPasteChange={setPasteText}
-            onModeChange={handleModeChange}
-          />
-
-          <div className="flex min-h-0 min-w-0 flex-col gap-3">
-            <PipelinePane
-              turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
+          <main className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <TranscriptPane
+              mode={mode}
+              turns={turns}
+              pasteText={pasteText}
+              interimText={speech.interimText}
               listening={speech.listening}
-              running={running}
-              status={status}
-              understanding={understanding}
-              plan={plan}
-              documentText={documentText}
-              metas={metas}
-              error={pipelineError}
-              stale={resultStale && Boolean(understanding)}
-              canRun={canRun}
-              onRun={() => void runPipeline(false)}
-              onRetry={handleRetry}
-              onPrint={handlePrint}
-              redactionOn={redactPii}
-              piiMaskedCount={piiMaskedCount}
-              contextSummary={contextSummary}
-              summaryMeta={summaryMeta}
-              contextWarning={contextWarning}
-              ttftMs={ttftMs}
-              outputCheck={outputCheck}
-              events={events}
+              micSupported={speech.supported}
+              micError={speech.error}
+              onToggleMic={() => (speech.listening ? speech.stop() : speech.start())}
+              onAddTurn={handleAddTurn}
+              onUpdateTurn={handleUpdateTurn}
+              onDeleteTurn={handleDeleteTurn}
+              onLoadSample={handleLoadSample}
+              onPasteChange={setPasteText}
+              onModeChange={handleModeChange}
             />
-          </div>
-        </main>
 
-        <footer className="pb-1 text-center text-[11px] text-mist/60">
-          <p className="font-medium text-mist">Demo only — AI can make mistakes. Review before sharing.</p>
-          <p>Transcripts are sent to Fireworks for processing and are not stored by this app.</p>
-        </footer>
+            <div className="flex min-h-0 min-w-0 flex-col gap-3">
+              <PipelinePane
+                turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
+                listening={speech.listening}
+                running={running}
+                status={status}
+                understanding={understanding}
+                plan={plan}
+                documentText={documentText}
+                metas={metas}
+                error={pipelineError}
+                stale={resultStale && Boolean(understanding)}
+                canRun={canRun}
+                onRun={() => void runPipeline(false)}
+                onRetry={handleRetry}
+                onPrint={handlePrint}
+                onTextChange={setDocumentText}
+                onAdjust={(instruction) => void runAdjust(instruction)}
+                redactionOn={redactPii}
+                piiMaskedCount={piiMaskedCount}
+                contextSummary={contextSummary}
+                summaryMeta={summaryMeta}
+                contextWarning={contextWarning}
+                ttftMs={ttftMs}
+                outputCheck={outputCheck}
+                events={events}
+              />
+            </div>
+          </main>
+
+          <footer className="pb-1 text-center text-[11px] text-mist/60">
+            <p className="font-medium text-mist">Demo only — AI can make mistakes. Review before sharing.</p>
+            <p>Transcripts are sent to Fireworks for processing and are not stored by this app.</p>
+          </footer>
+        </div>
       </div>
 
       {showPrintNote && (

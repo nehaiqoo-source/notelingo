@@ -116,6 +116,46 @@ describe('WriteCard', () => {
     expect(screen.getByTestId('stream-cursor')).toBeTruthy();
   });
 
+  it('toggles markdown editing and reports text changes', () => {
+    const onTextChange = vi.fn();
+    render(
+      <WriteCard
+        text={'# Launch Minutes\n\nBody text.'}
+        status="done"
+        meta={meta('glm-5p3', 800)}
+        error={null}
+        onRetry={vi.fn()}
+        onTextChange={onTextChange}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('edit-button'));
+    const editor = screen.getByTestId('note-editor') as HTMLTextAreaElement;
+    expect(editor.value).toBe('# Launch Minutes\n\nBody text.');
+    fireEvent.change(editor, { target: { value: '# New title' } });
+    expect(onTextChange).toHaveBeenCalledWith('# New title');
+    fireEvent.click(screen.getByTestId('edit-button'));
+    expect(screen.queryByTestId('note-editor')).toBeNull();
+  });
+
+  it('offers AI adjust actions when onAdjust is provided', () => {
+    const onAdjust = vi.fn();
+    render(
+      <WriteCard
+        text="# Launch Minutes"
+        status="done"
+        meta={meta('glm-5p3', 800)}
+        error={null}
+        onRetry={vi.fn()}
+        onAdjust={onAdjust}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('adjust-shorter'));
+    expect(onAdjust).toHaveBeenCalledWith(expect.stringMatching(/shorter/i));
+    expect(screen.getByTestId('adjust-formal')).toBeTruthy();
+    expect(screen.getByTestId('adjust-bullets')).toBeTruthy();
+    expect(screen.getByTestId('adjust-grammar')).toBeTruthy();
+  });
+
   it('shows time-to-first-words and output check chips', () => {
     const { rerender } = render(
       <WriteCard

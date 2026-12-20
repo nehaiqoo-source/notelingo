@@ -112,6 +112,19 @@ describe('request schemas', () => {
     ).toBe(false);
   });
 
+  it('writeRequest accepts an optional adjustment instruction', () => {
+    expect(
+      writeRequestSchema.safeParse({
+        turns,
+        understanding,
+        plan,
+        templateId: 'auto',
+        outputLanguage: 'auto',
+        adjustment: 'Make it shorter',
+      }).success,
+    ).toBe(true);
+  });
+
   it('writeRequest requires plan', () => {
     expect(
       writeRequestSchema.safeParse({ turns, understanding, templateId: 'auto', outputLanguage: 'auto' })

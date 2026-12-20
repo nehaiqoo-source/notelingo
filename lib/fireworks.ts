@@ -320,6 +320,7 @@ export async function* streamDocument(
     template: getTemplate(request.templateId),
     outputLanguage: request.outputLanguage,
     contextSummary: request.contextSummary,
+    adjustment: request.adjustment,
   });
 
   const sdkParams: ChatCompletionCreateParamsStreaming = {

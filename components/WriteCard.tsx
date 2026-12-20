@@ -1,12 +1,17 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { MarkdownView } from './MarkdownView';
-import type { StageMeta, StageStatus } from '@/lib/types';
+import type { OutputCheck, StageMeta, StageStatus } from '@/lib/types';
 
-export interface OutputCheck {
-  ok: boolean;
-  warnings: string[];
-}
+export type { OutputCheck };
+
+const ADJUSTMENTS: { id: string; label: string; instruction: string }[] = [
+  { id: 'shorter', label: 'Shorter', instruction: 'Make it shorter and tighter without losing any fact.' },
+  { id: 'formal', label: 'More formal', instruction: 'Rewrite in a more formal, professional tone.' },
+  { id: 'bullets', label: 'Bullet points', instruction: 'Convert long paragraphs into crisp bullet points.' },
+  { id: 'grammar', label: 'Fix grammar', instruction: 'Fix grammar, spelling and punctuation only.' },
+];
 
 export interface WriteCardProps {
   text: string;
@@ -19,6 +24,8 @@ export interface WriteCardProps {
   onPrint?: () => void;
   ttftMs?: number | null;
   outputCheck?: OutputCheck | null;
+  onTextChange?: (text: string) => void;
+  onAdjust?: (instruction: string) => void;
 }
 
 export function WriteCard({
@@ -32,8 +39,15 @@ export function WriteCard({
   onPrint,
   ttftMs,
   outputCheck,
+  onTextChange,
+  onAdjust,
 }: WriteCardProps) {
   const hasText = text.trim().length > 0;
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (status !== 'done') setEditing(false);
+  }, [status]);
 
   const handleCopy = () => {
     if (onCopy) return onCopy();
@@ -75,13 +89,40 @@ export function WriteCard({
 
       {hasText && (
         <div className="paper-sheet relative rounded-2xl px-6 py-6 sm:px-8 sm:py-7">
-          <MarkdownView markdown={text} />
+          {editing && onTextChange ? (
+            <textarea
+              data-testid="note-editor"
+              value={text}
+              onChange={(e) => onTextChange(e.target.value)}
+              rows={Math.max(10, Math.min(28, text.split('\n').length + 4))}
+              className="w-full resize-y bg-transparent font-mono text-[13px] leading-relaxed text-[#2b3247] outline-none"
+            />
+          ) : (
+            <MarkdownView markdown={text} />
+          )}
           {status === 'running' && (
             <span
               data-testid="stream-cursor"
               className="animate-caret ml-0.5 inline-block h-[18px] w-[7px] translate-y-[3px] rounded-sm bg-violet-glow align-middle"
             />
           )}
+        </div>
+      )}
+
+      {status === 'done' && hasText && onAdjust && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-mist">Adjust with AI</span>
+          {ADJUSTMENTS.map((adj) => (
+            <button
+              key={adj.id}
+              type="button"
+              data-testid={`adjust-${adj.id}`}
+              onClick={() => onAdjust(adj.instruction)}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-fog transition hover:border-violet-glow/50 hover:bg-violet-glow/[0.12] hover:text-white"
+            >
+              {adj.label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -110,6 +151,16 @@ export function WriteCard({
             </span>
           )}
           <div className="ml-auto flex items-center gap-1.5">
+            {onTextChange && (
+              <button
+                type="button"
+                data-testid="edit-button"
+                onClick={() => setEditing((v) => !v)}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/25 hover:bg-white/[0.08]"
+              >
+                {editing ? 'Done' : 'Edit'}
+              </button>
+            )}
             <button
               type="button"
               data-testid="copy-button"
