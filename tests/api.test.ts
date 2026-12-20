@@ -202,6 +202,40 @@ describe('POST /api/write', () => {
     ]);
   });
 
+  it('stops streaming when the client aborts the request', async () => {
+    const controller = new AbortController();
+    let release: (() => void) | null = null;
+    genStream.mockImplementation(() =>
+      (async function* () {
+        yield { type: 'delta', text: 'first' };
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        yield { type: 'delta', text: 'second' };
+      })(),
+    );
+    const abortableRequest = new Request('http://localhost/api/write', {
+      method: 'POST',
+      body: JSON.stringify(writeBody),
+      signal: controller.signal,
+    });
+    const res = await postWrite(abortableRequest);
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    expect(decoder.decode(first.value)).toContain('first');
+
+    controller.abort();
+    release?.();
+    let rest = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += decoder.decode(value);
+    }
+    expect(rest).not.toContain('second');
+  });
+
   it('emits an error event when streaming fails', async () => {
     genStream.mockImplementation(() => {
       throw new NoteGenerationError('upstream');

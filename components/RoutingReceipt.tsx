@@ -1,5 +1,6 @@
 'use client';
 
+import { PROMPT_VERSION } from '@/lib/prompts';
 import type { StageKey, StageMeta } from '@/lib/types';
 
 export type ReceiptMeta = Partial<Record<StageKey, StageMeta>>;
@@ -51,6 +52,9 @@ export function RoutingReceipt({ meta }: { meta: ReceiptMeta }) {
           );
         })}
       </div>
+      <p data-testid="prompt-version" className="mt-2 text-[10px] text-indigo-500">
+        Prompt v{PROMPT_VERSION}
+      </p>
     </div>
   );
 }

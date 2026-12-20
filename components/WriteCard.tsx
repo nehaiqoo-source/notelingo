@@ -3,6 +3,11 @@
 import { MarkdownView } from './MarkdownView';
 import type { StageMeta, StageStatus } from '@/lib/types';
 
+export interface OutputCheck {
+  ok: boolean;
+  warnings: string[];
+}
+
 export interface WriteCardProps {
   text: string;
   status: StageStatus;
@@ -12,9 +17,22 @@ export interface WriteCardProps {
   onCopy?: () => void;
   onDownload?: () => void;
   onPrint?: () => void;
+  ttftMs?: number | null;
+  outputCheck?: OutputCheck | null;
 }
 
-export function WriteCard({ text, status, meta, error, onRetry, onCopy, onDownload, onPrint }: WriteCardProps) {
+export function WriteCard({
+  text,
+  status,
+  meta,
+  error,
+  onRetry,
+  onCopy,
+  onDownload,
+  onPrint,
+  ttftMs,
+  outputCheck,
+}: WriteCardProps) {
   const hasText = text.trim().length > 0;
 
   const handleCopy = () => {
@@ -64,6 +82,25 @@ export function WriteCard({ text, status, meta, error, onRetry, onCopy, onDownlo
           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
             Document ready in {(meta.latencyMs / 1000).toFixed(1)}s
           </span>
+          {typeof ttftMs === 'number' && (
+            <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
+              First words in {(ttftMs / 1000).toFixed(1)}s
+            </span>
+          )}
+          {outputCheck && (
+            <span
+              data-testid="output-check"
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                outputCheck.ok
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'
+              }`}
+            >
+              {outputCheck.ok
+                ? 'Output check passed ✓'
+                : `Output check: ${outputCheck.warnings.join(' · ')}`}
+            </span>
+          )}
           <button
             type="button"
             data-testid="copy-button"

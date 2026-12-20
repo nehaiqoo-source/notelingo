@@ -21,8 +21,11 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie t
 5. **Templates** — Auto, Meeting minutes, Action items, Lecture notes, Interview summary, Email draft, Clean notes.
 6. **Output languages** — Auto (match speech), English, Hindi, Hinglish, Spanish, Portuguese, German, French. Speak Hindi/Hinglish → get an English document (or any other language).
 7. **Rewrite with understanding reused** — changing the template or output language after a run skips Understand and re-runs only Plan + Write.
-8. **Routing Receipt** — per-stage served model, latency and tokens + totals, with a **Served via Nexus Auto** badge.
-9. **Reliability** — stale-request gate (old runs never overwrite newer ones), one retry on invalid structured output, friendly error + Retry per stage, stale-transcript notice after edits.
+8. **Routing Receipt** — per-stage served model, latency and tokens + totals, with a **Served via Nexus Auto** badge and prompt version stamp.
+9. **Reliability** — stale-request gate (old runs never overwrite newer ones), **AbortController barge-in** (a newer run cancels the in-flight one immediately), one retry on invalid structured output, friendly error + Retry per stage, stale-transcript notice after edits, and meta-less stream detection.
+10. **Long transcripts keep their context** — transcripts over ~12k characters are split: older turns are summarized by Fireworks (`/api/summarize`) into an "Earlier context summary" that flows through Understand, Plan and Write; if summarization fails the app degrades gracefully to the recent transcript with a visible warning.
+11. **Privacy & safety guardrails** — **Redact PII before sending** toggle (emails, phones, cards, IDs masked client-side before any text leaves the browser), AI/consent disclosure notice near the mic, deterministic **output check** (PII leak when redaction is on, AI meta-commentary, unclosed code fence, empty/short output), and versioned prompts.
+12. **Observability** — live **Pipeline timeline** (run started → summarize → understand → plan → first token → write done with model, latency, tokens), time-to-first-words chip, per-stage elapsed times, slow-stage acknowledgment cue, and an `aria-live` status region.
 
 ## Screenshots
 
@@ -51,7 +54,7 @@ npm run dev
 ### Tests & build
 
 ```bash
-npm test        # Vitest: 87 tests (unit, API routes, hook and component tests)
+npm test        # Vitest: 126 tests (unit, API routes, hook and component tests)
 npm run build   # production build
 ```
 
@@ -92,11 +95,31 @@ Key files:
 
 | Route | Body | Response |
 |---|---|---|
-| `POST /api/understand` | `{ turns: { speaker, text }[] }` | `{ understanding, meta }` |
-| `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage }` | `{ plan, meta }` |
-| `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
+| `POST /api/summarize` | `{ turns: { speaker, text }[] }` | `{ summary, meta }` — used only when older turns are split off a long transcript |
+| `POST /api/understand` | `{ turns, languageHint?, contextSummary? }` | `{ understanding, meta }` |
+| `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage, languageHint?, contextSummary? }` | `{ plan, meta }` |
+| `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage, languageHint?, contextSummary? }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
 
-`meta = { servedModel, latencyMs, usage: { promptTokens, completionTokens, totalTokens } }`.
+`meta = { servedModel, latencyMs, usage: { promptTokens, completionTokens, totalTokens } }`. Requests are capped at 200,000 transcript characters server-side; `/api/write` stops streaming when the client aborts the request.
+
+## Guide-aligned engineering (Deepgram Voice AI Agents guide)
+
+The architecture deliberately mirrors the production practices in Deepgram's *Definitive Guide to Voice AI Agents* (2026):
+
+| Guide principle | Where it lives in NoteLingo |
+|---|---|
+| Event-driven lifecycle & state signaling | 4-stage pipeline with explicit statuses (`pending/running/done/error`), `aria-live` status, live timeline |
+| Meta-communication / never dead air | Stage status lines, ticking total timer, slow-stage acknowledgment ("Still working — Nexus Auto is on it…") after 3s |
+| Interruption-first / barge-in | New runs abort the in-flight run via `AbortController`; client cancels the stream and the server stops enqueuing |
+| Latency as UX | Time-to-first-words chip, per-stage latency, total wall time in the Routing Receipt |
+| Summarize older context (don't just truncate) | `splitTranscriptForContext` + `/api/summarize` → earlier-context summary reused by all stages |
+| Multilingual continuity + localization ≠ translation | Auto language detection, mic-language hint passed to Understand, native-phrasing instruction in Write |
+| Layered guardrails (input → reasoning → output) | PII redaction before sending, no-invention prompt guardrails, deterministic output check |
+| Consent & AI disclosure | Consent/AI notice in the mic pane, footer disclaimer |
+| Prompt-as-code / versioning | `PROMPT_VERSION` stamped in every system prompt and shown in the Routing Receipt |
+| Observability & telemetry | Pipeline timeline events, per-stage served model/latency/tokens, output-check warnings in the receipt |
+| Graceful degradation | Summarize failure falls back to recent transcript with a warning; every stage shows friendly error + Retry |
+| Data minimization | No audio storage, no transcript persistence, server-side input caps |
 
 ## How Fireworks Nexus is used
 

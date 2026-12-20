@@ -5,11 +5,13 @@ import { PlanCard } from './PlanCard';
 import { RoutingReceipt, type ReceiptMeta } from './RoutingReceipt';
 import { StageCard } from './StageCard';
 import { UnderstandingCard } from './UnderstandingCard';
-import { WriteCard } from './WriteCard';
+import { WriteCard, type OutputCheck } from './WriteCard';
 import type {
+  PipelineEvent,
   Plan,
   SpeakerRole,
   StageKey,
+  StageMeta,
   StageStatus,
   Understanding,
 } from '@/lib/types';
@@ -31,7 +33,17 @@ export interface PipelinePaneProps {
   onCopy?: () => void;
   onDownload?: () => void;
   onPrint?: () => void;
+  redactionOn?: boolean;
+  piiMaskedCount?: number;
+  contextSummary?: string | null;
+  summaryMeta?: StageMeta | null;
+  contextWarning?: string | null;
+  ttftMs?: number | null;
+  outputCheck?: OutputCheck | null;
+  events?: PipelineEvent[];
 }
+
+const SLOW_HINT_AFTER_SECONDS = 3;
 
 export function PipelinePane({
   turnsCount,
@@ -50,6 +62,14 @@ export function PipelinePane({
   onCopy,
   onDownload,
   onPrint,
+  redactionOn,
+  piiMaskedCount,
+  contextSummary,
+  summaryMeta,
+  contextWarning,
+  ttftMs,
+  outputCheck,
+  events,
 }: PipelinePaneProps) {
   const [totalSeconds, setTotalSeconds] = useState(0);
 
@@ -65,6 +85,16 @@ export function PipelinePane({
 
   const captureStatus: StageStatus = listeningRole ? 'running' : turnsCount > 0 ? 'done' : 'pending';
   const hasMetas = Boolean(metas.understand || metas.plan || metas.write);
+  const hasError = status.understand === 'error' || status.plan === 'error' || status.write === 'error';
+
+  let liveStatus = 'Waiting for transcript';
+  if (hasError) liveStatus = 'Error — review the message and retry';
+  else if (status.understand === 'running') liveStatus = 'Understanding transcript';
+  else if (status.plan === 'running') liveStatus = 'Planning document';
+  else if (status.write === 'running') liveStatus = 'Writing document';
+  else if (status.write === 'done') liveStatus = stale ? 'Transcript changed — ready to refresh' : 'Document ready';
+  else if (listeningRole) liveStatus = 'Listening';
+  else if (turnsCount > 0) liveStatus = 'Transcript ready — press Understand & Write';
 
   return (
     <div className="flex h-full min-h-[28rem] flex-col gap-3">
@@ -78,6 +108,11 @@ export function PipelinePane({
             ⏱ {totalSeconds}s
           </span>
         )}
+        {running && totalSeconds >= SLOW_HINT_AFTER_SECONDS && (
+          <span data-testid="slow-hint" className="text-xs text-slate-500">
+            Still working — Nexus Auto is on it…
+          </span>
+        )}
         <button
           type="button"
           data-testid="run-button"
@@ -88,6 +123,10 @@ export function PipelinePane({
           {running ? 'Working…' : 'Understand & Write'}
         </button>
       </div>
+
+      <p data-testid="live-status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </p>
 
       {stale && (
         <p
@@ -100,13 +139,36 @@ export function PipelinePane({
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
         <StageCard step={1} title="Capture" status={captureStatus} testId="stage-capture">
-          <p className="text-sm text-slate-600">
-            {listeningRole
-              ? 'Listening… keep speaking, the transcript updates live.'
-              : turnsCount > 0
-                ? `Transcript ready — ${turnsCount} turns.`
-                : 'Speak with the mic, paste a transcript, or load a sample to begin.'}
-          </p>
+          <div className="space-y-1.5">
+            <p className="text-sm text-slate-600">
+              {listeningRole
+                ? 'Listening… keep speaking, the transcript updates live.'
+                : turnsCount > 0
+                  ? `Transcript ready — ${turnsCount} turns.`
+                  : 'Speak with the mic, paste a transcript, or load a sample to begin.'}
+            </p>
+            {redactionOn && typeof piiMaskedCount === 'number' && piiMaskedCount > 0 && (
+              <p data-testid="capture-pii" className="text-xs text-emerald-800">
+                PII masked before sending: {piiMaskedCount} item{piiMaskedCount === 1 ? '' : 's'}.
+              </p>
+            )}
+            {contextSummary && (
+              <div data-testid="capture-context" className="rounded-lg border border-indigo-100 bg-indigo-50/60 px-2.5 py-2 text-xs text-indigo-900">
+                <p className="font-semibold">
+                  Earlier context summarized{summaryMeta ? ` by ${summaryMeta.servedModel}` : ''}
+                </p>
+                <p className="mt-0.5 leading-snug">{contextSummary}</p>
+              </div>
+            )}
+            {contextWarning && (
+              <p
+                data-testid="context-warning"
+                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
+              >
+                {contextWarning}
+              </p>
+            )}
+          </div>
         </StageCard>
 
         <StageCard
@@ -193,11 +255,30 @@ export function PipelinePane({
               onCopy={onCopy}
               onDownload={onDownload}
               onPrint={onPrint}
+              ttftMs={ttftMs}
+              outputCheck={outputCheck}
             />
           )}
         </StageCard>
 
         {hasMetas && <RoutingReceipt meta={metas} />}
+
+        {events && events.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pipeline timeline</h3>
+            <ol data-testid="pipeline-timeline" className="mt-1.5 space-y-1 font-mono text-[11px] text-slate-600">
+              {events.map((event, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="w-12 shrink-0 text-slate-400">
+                    +{((event.at - events[0].at) / 1000).toFixed(1)}s
+                  </span>
+                  <span className="font-semibold text-slate-700">{event.type}</span>
+                  {event.detail && <span className="truncate text-slate-500">· {event.detail}</span>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
     </div>
   );

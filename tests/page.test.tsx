@@ -51,11 +51,18 @@ const ndjsonRes = (events: unknown[]) => {
   return Promise.resolve(new Response(stream, { status: 200 }));
 };
 
-function standardFetch(overrides?: { write?: () => Promise<Response> }) {
-  const calls: { url: string; body: Record<string, unknown> }[] = [];
+function standardFetch(overrides?: {
+  write?: () => Promise<Response>;
+  summarize?: () => Promise<Response>;
+}) {
+  const calls: { url: string; body: Record<string, unknown>; signal: AbortSignal | null }[] = [];
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-    calls.push({ url: String(url), body });
+    calls.push({ url: String(url), body, signal: init?.signal ?? null });
+    if (String(url).includes('/api/summarize')) {
+      if (overrides?.summarize) return overrides.summarize();
+      return jsonRes(200, { summary: 'Earlier summary text.', meta: meta('glm-5p3', 300) });
+    }
     if (String(url).includes('/api/understand')) {
       return jsonRes(200, { understanding, meta: meta('deepseek-ultrafast', 900) });
     }
@@ -278,6 +285,148 @@ describe('Home page', () => {
 
     await screen.findByText('नमस्ते world');
     expect(screen.getByText('Document ready in 0.5s')).toBeTruthy();
+  });
+
+  it('redacts PII before sending when the toggle is on', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-paste'));
+    fireEvent.change(screen.getByTestId('paste-input'), {
+      target: { value: 'Priya: mail priya@example.com or call 9876543210 about the launch.' },
+    });
+    fireEvent.click(screen.getByTestId('add-pasted'));
+    fireEvent.click(screen.getByTestId('pii-toggle'));
+    fireEvent.click(screen.getByTestId('run-button'));
+    await screen.findByText('Document body sentence.');
+
+    const understandCall = calls.find((c) => c.url === '/api/understand')!;
+    const sentText = (understandCall.body.turns as { text: string }[])[0].text;
+    expect(sentText).toContain('[EMAIL]');
+    expect(sentText).toContain('[PHONE]');
+    expect(sentText).not.toContain('priya@example.com');
+    expect(sentText).not.toContain('9876543210');
+    expect(screen.getByTestId('capture-pii').textContent).toMatch(/2/);
+  });
+
+  it('sends the mic language as a hint to understand', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-samples'));
+    fireEvent.click(screen.getByTestId('load-hi-client-call'));
+    fireEvent.click(screen.getByTestId('mode-mic'));
+    fireEvent.change(screen.getByTestId('mic-lang'), { target: { value: 'hi-IN' } });
+    fireEvent.click(screen.getByTestId('run-button'));
+    await screen.findByText('Document body sentence.');
+    const understandCall = calls.find((c) => c.url === '/api/understand')!;
+    expect(understandCall.body.languageHint).toBe('hi-IN');
+  });
+
+  it('summarizes older turns of a long transcript and passes the summary through', async () => {
+    const { calls } = standardFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-paste'));
+    const longText = [
+      `Priya: ${'a'.repeat(6000)}`,
+      `Arjun: ${'b'.repeat(6000)}`,
+      `Priya: ${'c'.repeat(6000)}`,
+    ].join('\n');
+    fireEvent.change(screen.getByTestId('paste-input'), { target: { value: longText } });
+    fireEvent.click(screen.getByTestId('add-pasted'));
+    fireEvent.click(screen.getByTestId('run-button'));
+    await screen.findByText('Document body sentence.');
+
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/summarize',
+      '/api/understand',
+      '/api/plan',
+      '/api/write',
+    ]);
+    const summarizeCall = calls[0];
+    expect((summarizeCall.body.turns as unknown[]).length).toBe(1);
+    const understandCall = calls[1];
+    expect((understandCall.body.turns as unknown[]).length).toBe(2);
+    expect(understandCall.body.contextSummary).toBe('Earlier summary text.');
+    expect(screen.getByTestId('capture-context').textContent).toContain('Earlier summary text.');
+  });
+
+  it('falls back to recent turns with a warning when summarization fails', async () => {
+    const { calls } = standardFetch({
+      summarize: () => jsonRes(502, { error: 'The model service is unavailable. Please try again.' }),
+    });
+    render(<Home />);
+    fireEvent.click(screen.getByTestId('mode-paste'));
+    const longText = [
+      `Priya: ${'a'.repeat(6000)}`,
+      `Arjun: ${'b'.repeat(6000)}`,
+      `Priya: ${'c'.repeat(6000)}`,
+    ].join('\n');
+    fireEvent.change(screen.getByTestId('paste-input'), { target: { value: longText } });
+    fireEvent.click(screen.getByTestId('add-pasted'));
+    fireEvent.click(screen.getByTestId('run-button'));
+    await screen.findByText('Document body sentence.');
+
+    expect(screen.getByTestId('context-warning').textContent).toMatch(/recent transcript/i);
+    const understandCall = calls.find((c) => c.url === '/api/understand')!;
+    expect(understandCall.body.contextSummary).toBeUndefined();
+  });
+
+  it('aborts the previous run when a newer run starts', async () => {
+    let firstWriteController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    let writeCount = 0;
+    const { calls } = standardFetch({
+      write: () => {
+        writeCount += 1;
+        if (writeCount === 1) {
+          return Promise.resolve(
+            new Response(
+              new ReadableStream<Uint8Array>({
+                start(controller) {
+                  firstWriteController = controller;
+                },
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        return ndjsonRes([
+          { type: 'delta', text: 'Second run document.' },
+          { type: 'meta', meta: meta('glm-5p3', 600) },
+        ]);
+      },
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+    await waitFor(() => expect(firstWriteController).not.toBeNull());
+
+    fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'actions' } });
+    await screen.findByText('Second run document.');
+
+    const firstWriteCall = calls.find((c) => c.url === '/api/write')!;
+    expect(firstWriteCall.signal?.aborted).toBe(true);
+    try {
+      firstWriteController?.close();
+    } catch {
+      // already cancelled
+    }
+  });
+
+  it('shows output-check result and pipeline timeline after a run', async () => {
+    standardFetch({
+      write: () =>
+        ndjsonRes([
+          { type: 'delta', text: 'As an AI language model, I cannot help with that request.' },
+          { type: 'meta', meta: meta('glm-5p3', 500) },
+        ]),
+    });
+    render(<Home />);
+    await loadSampleAndRun();
+    await waitFor(() => expect(screen.getByTestId('output-check').textContent).toMatch(/meta/i));
+    const timeline = screen.getByTestId('pipeline-timeline').textContent ?? '';
+    expect(timeline).toContain('run.started');
+    expect(timeline).toContain('understand.done');
+    expect(timeline).toContain('plan.done');
+    expect(timeline).toContain('write.done');
+    expect(screen.getByTestId('live-status').textContent).toMatch(/ready/i);
   });
 
   it('shows a stale notice after a turn is edited post-run', async () => {

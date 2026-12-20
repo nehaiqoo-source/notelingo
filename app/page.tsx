@@ -4,14 +4,19 @@ import { useCallback, useRef, useState } from 'react';
 import { MarkdownView } from '@/components/MarkdownView';
 import { PipelinePane } from '@/components/PipelinePane';
 import { TranscriptPane } from '@/components/TranscriptPane';
+import type { OutputCheck } from '@/components/WriteCard';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { splitTranscriptForContext } from '@/lib/context';
 import { OUTPUT_LANGUAGES } from '@/lib/languages';
+import { checkOutput } from '@/lib/outputCheck';
+import { redactTurns } from '@/lib/redact';
 import { createRequestGate } from '@/lib/requestGate';
 import { TEMPLATE_LIST } from '@/lib/templates';
-import { hasContent, truncateTurns } from '@/lib/transcript';
+import { hasContent } from '@/lib/transcript';
 import type {
   InputMode,
   OutputLanguage,
+  PipelineEvent,
   Plan,
   SampleTranscript,
   SpeakerRole,
@@ -45,6 +50,7 @@ export default function Home() {
   const [micLanguage, setMicLanguage] = useState('en-US');
   const [templateId, setTemplateId] = useState<TemplateId>('auto');
   const [outputLanguage, setOutputLanguage] = useState<OutputLanguage>('auto');
+  const [redactPii, setRedactPii] = useState(false);
 
   const [status, setStatus] = useState<Record<StageKey, StageStatus>>(INITIAL_STATUS);
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
@@ -53,10 +59,18 @@ export default function Home() {
   const [metas, setMetas] = useState<ReceiptMeta>({});
   const [pipelineError, setPipelineError] = useState<PipelineError>(null);
   const [resultStale, setResultStale] = useState(false);
-  const [truncatedNotice, setTruncatedNotice] = useState(false);
+
+  const [piiMaskedCount, setPiiMaskedCount] = useState(0);
+  const [contextSummary, setContextSummary] = useState<string | null>(null);
+  const [summaryMeta, setSummaryMeta] = useState<StageMeta | null>(null);
+  const [contextWarning, setContextWarning] = useState<string | null>(null);
+  const [ttftMs, setTtftMs] = useState<number | null>(null);
+  const [outputCheck, setOutputCheck] = useState<OutputCheck | null>(null);
+  const [events, setEvents] = useState<PipelineEvent[]>([]);
   const [printMode, setPrintMode] = useState(false);
 
   const gateRef = useRef(createRequestGate());
+  const abortRef = useRef<AbortController | null>(null);
   const listeningRoleRef = useRef<SpeakerRole | null>(null);
   const turnSeqRef = useRef(0);
 
@@ -121,14 +135,85 @@ export default function Home() {
       const template = overrides?.templateId ?? templateId;
       const language = overrides?.outputLanguage ?? outputLanguage;
 
-      const { turns: payloadTurns, truncated } = truncateTurns(cleaned);
-      setTruncatedNotice(truncated);
+      // Barge-in: cancel any in-flight run immediately (guide: interruption-first).
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const signal = controller.signal;
 
       const requestId = gateRef.current.next();
       const isLatest = () => gateRef.current.isLatest(requestId);
 
+      const runEvents: PipelineEvent[] = [];
+      const record = (type: string, detail?: string) => {
+        runEvents.push({ at: Date.now(), type, detail });
+        setEvents([...runEvents]);
+      };
+      setEvents([]);
+      record('run.started', canReuse ? 'reusing understanding' : 'full pipeline');
+
       setPipelineError(null);
       setResultStale(false);
+      setOutputCheck(null);
+      setTtftMs(null);
+
+      const { turns: safeTurns, masked } = redactPii
+        ? redactTurns(cleaned)
+        : { turns: cleaned, masked: 0 };
+      setPiiMaskedCount(masked);
+
+      let payloadTurns: { speaker: string; text: string }[];
+      let summaryForRun: string | undefined;
+
+      if (canReuse) {
+        payloadTurns = safeTurns;
+        summaryForRun = contextSummary ?? undefined;
+      } else {
+        const { recent, older } = splitTranscriptForContext(safeTurns);
+        payloadTurns = recent;
+        summaryForRun = undefined;
+        setContextSummary(null);
+        setSummaryMeta(null);
+        setContextWarning(null);
+
+        if (older.length > 0) {
+          record('summarize.started', `${older.length} earlier turns`);
+          try {
+            const summaryRes = await fetch('/api/summarize', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ turns: older }),
+              signal,
+            });
+            const summaryData = (await summaryRes.json().catch(() => ({}))) as {
+              summary?: string;
+              meta?: StageMeta;
+              error?: string;
+            };
+            if (!isLatest()) return;
+            if (summaryRes.ok && summaryData.summary && summaryData.meta) {
+              summaryForRun = summaryData.summary;
+              setContextSummary(summaryData.summary);
+              setSummaryMeta(summaryData.meta);
+              record(
+                'summarize.done',
+                `${summaryData.meta.servedModel} · ${summaryData.meta.latencyMs}ms`,
+              );
+            } else {
+              setContextWarning(
+                'Earlier context could not be summarized — using the recent transcript only.',
+              );
+              record('summarize.failed', summaryData.error ?? 'unknown error');
+            }
+          } catch {
+            if (!isLatest() || signal.aborted) return;
+            setContextWarning(
+              'Earlier context could not be summarized — using the recent transcript only.',
+            );
+            record('summarize.failed', 'network error');
+          }
+        }
+      }
 
       let currentUnderstanding: Understanding;
 
@@ -144,12 +229,18 @@ export default function Home() {
           res = await fetch('/api/understand', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ turns: payloadTurns }),
+            body: JSON.stringify({
+              turns: payloadTurns,
+              languageHint: micLanguage,
+              contextSummary: summaryForRun,
+            }),
+            signal,
           });
         } catch {
-          if (!isLatest()) return;
+          if (!isLatest() || signal.aborted) return;
           setStatus((prev) => ({ ...prev, understand: 'error' }));
           setPipelineError({ stage: 'understand', message: 'Could not reach the server. Please try again.' });
+          record('understand.error', 'network error');
           return;
         }
         const data = (await res.json().catch(() => ({}))) as {
@@ -164,12 +255,14 @@ export default function Home() {
             stage: 'understand',
             message: data.error ?? 'Could not understand the transcript. Please try again.',
           });
+          record('understand.error', data.error ?? 'invalid response');
           return;
         }
         currentUnderstanding = data.understanding;
         setUnderstanding(currentUnderstanding);
         setMetas((prev) => ({ ...prev, understand: data.meta }));
         setStatus((prev) => ({ ...prev, understand: 'done', plan: 'running' }));
+        record('understand.done', `${data.meta.servedModel} · ${data.meta.latencyMs}ms`);
       } else {
         currentUnderstanding = existingUnderstanding;
         setPlan(null);
@@ -188,12 +281,15 @@ export default function Home() {
             understanding: currentUnderstanding,
             templateId: template,
             outputLanguage: language,
+            contextSummary: summaryForRun,
           }),
+          signal,
         });
       } catch {
-        if (!isLatest()) return;
+        if (!isLatest() || signal.aborted) return;
         setStatus((prev) => ({ ...prev, plan: 'error' }));
         setPipelineError({ stage: 'plan', message: 'Could not reach the server. Please try again.' });
+        record('plan.error', 'network error');
         return;
       }
       const planData = (await planRes.json().catch(() => ({}))) as {
@@ -208,13 +304,17 @@ export default function Home() {
           stage: 'plan',
           message: planData.error ?? 'Could not plan the document. Please try again.',
         });
+        record('plan.error', planData.error ?? 'invalid response');
         return;
       }
       const currentPlan = planData.plan;
       setPlan(currentPlan);
       setMetas((prev) => ({ ...prev, plan: planData.meta }));
       setStatus((prev) => ({ ...prev, plan: 'done', write: 'running' }));
+      record('plan.done', `${planData.meta.servedModel} · ${planData.meta.latencyMs}ms`);
 
+      const writeStartedAt = Date.now();
+      let firstTokenRecorded = false;
       let writeRes: Response;
       try {
         writeRes = await fetch('/api/write', {
@@ -226,12 +326,15 @@ export default function Home() {
             plan: currentPlan,
             templateId: template,
             outputLanguage: language,
+            contextSummary: summaryForRun,
           }),
+          signal,
         });
       } catch {
-        if (!isLatest()) return;
+        if (!isLatest() || signal.aborted) return;
         setStatus((prev) => ({ ...prev, write: 'error' }));
         setPipelineError({ stage: 'write', message: 'Could not reach the server. Please try again.' });
+        record('write.error', 'network error');
         return;
       }
       if (!isLatest()) return;
@@ -243,6 +346,7 @@ export default function Home() {
           stage: 'write',
           message: data.error ?? 'Could not write the document. Please try again.',
         });
+        record('write.error', data.error ?? 'invalid response');
         return;
       }
 
@@ -251,8 +355,11 @@ export default function Home() {
       let buffer = '';
       let streamError: string | null = null;
       let sawMeta = false;
+      let fullText = '';
+      let writeMeta: StageMeta | null = null;
 
       const processLine = (line: string) => {
+        if (streamError) return;
         const trimmed = line.trim();
         if (!trimmed) return;
         let event: WriteStreamEvent;
@@ -265,14 +372,26 @@ export default function Home() {
           streamError = event.error;
           return;
         }
-        if (event.type === 'meta') sawMeta = true;
+        if (event.type === 'delta') {
+          if (!firstTokenRecorded) {
+            firstTokenRecorded = true;
+            const ttft = Date.now() - writeStartedAt;
+            setTtftMs(ttft);
+            record('write.first_token', `${ttft}ms`);
+          }
+          fullText += event.text;
+        }
+        if (event.type === 'meta') {
+          sawMeta = true;
+          writeMeta = event.meta;
+        }
         applyStreamEvent(event);
       };
 
       try {
         for (;;) {
           const { done, value } = await reader.read();
-          if (!isLatest()) {
+          if (!isLatest() || signal.aborted) {
             try {
               await reader.cancel();
             } catch {
@@ -294,7 +413,7 @@ export default function Home() {
         buffer += decoder.decode();
         if (buffer.trim() && isLatest()) processLine(buffer);
       } catch {
-        if (!isLatest()) return;
+        if (!isLatest() || signal.aborted) return;
         streamError = 'The connection was interrupted. Please try again.';
       }
 
@@ -305,8 +424,18 @@ export default function Home() {
       if (streamError) {
         setStatus((prev) => ({ ...prev, write: 'error' }));
         setPipelineError({ stage: 'write', message: streamError });
+        record('write.error', streamError);
       } else {
         setStatus((prev) => ({ ...prev, write: 'done' }));
+        const check = checkOutput(fullText, { redactionOn: redactPii });
+        setOutputCheck(check);
+        const finalMeta = writeMeta as StageMeta | null;
+        record(
+          'write.done',
+          `${finalMeta?.servedModel ?? 'auto'} · ${finalMeta?.latencyMs ?? 0}ms · ${
+            finalMeta?.usage.totalTokens ?? 0
+          } tokens${check.ok ? '' : ` · ${check.warnings.length} warning(s)`}`,
+        );
       }
     },
     [
@@ -316,6 +445,9 @@ export default function Home() {
       templateId,
       outputLanguage,
       resultStale,
+      redactPii,
+      micLanguage,
+      contextSummary,
       applyStreamEvent,
     ],
   );
@@ -341,6 +473,7 @@ export default function Home() {
   );
 
   const handleLoadSample = useCallback((sample: SampleTranscript) => {
+    abortRef.current?.abort();
     gateRef.current.next();
     setTurns(sample.turns.map((t) => ({ ...t, id: nextTurnId() })));
     setUnderstanding(null);
@@ -350,7 +483,13 @@ export default function Home() {
     setStatus(INITIAL_STATUS);
     setPipelineError(null);
     setResultStale(false);
-    setTruncatedNotice(false);
+    setPiiMaskedCount(0);
+    setContextSummary(null);
+    setSummaryMeta(null);
+    setContextWarning(null);
+    setTtftMs(null);
+    setOutputCheck(null);
+    setEvents([]);
   }, []);
 
   const handleModeChange = useCallback(
@@ -423,6 +562,19 @@ export default function Home() {
                   ))}
                 </select>
               </label>
+              <label
+                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
+              >
+                <input
+                  type="checkbox"
+                  data-testid="pii-toggle"
+                  checked={redactPii}
+                  onChange={(e) => setRedactPii(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-indigo-600"
+                />
+                Redact PII before sending
+              </label>
             </div>
           </div>
         </header>
@@ -449,15 +601,6 @@ export default function Home() {
           />
 
           <div className="flex min-h-0 flex-col gap-3">
-            {truncatedNotice && (
-              <p
-                data-testid="truncation-notice"
-                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
-              >
-                Transcript is very long — only the most recent ~12,000 characters were sent to the model.
-              </p>
-            )}
-
             <PipelinePane
               turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
               listeningRole={speech.listeningRole}
@@ -473,6 +616,14 @@ export default function Home() {
               onRun={() => void runPipeline(false)}
               onRetry={handleRetry}
               onPrint={handlePrint}
+              redactionOn={redactPii}
+              piiMaskedCount={piiMaskedCount}
+              contextSummary={contextSummary}
+              summaryMeta={summaryMeta}
+              contextWarning={contextWarning}
+              ttftMs={ttftMs}
+              outputCheck={outputCheck}
+              events={events}
             />
           </div>
         </main>

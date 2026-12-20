@@ -21,20 +21,41 @@ export async function POST(request: Request): Promise<NextResponse> {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let closed = false;
+      const safeEnqueue = (line: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(line));
+        } catch {
+          closed = true;
+        }
+      };
+
       try {
         for await (const event of streamDocument(parsed.data)) {
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          if (request.signal.aborted) break;
+          safeEnqueue(`${JSON.stringify(event)}\n`);
         }
       } catch (error) {
-        console.error('[api/write] stream failed:', error instanceof Error ? error.message : error);
-        const message =
-          error instanceof NoteGenerationError
-            ? friendlyGenerationMessage(error)
-            : 'Unexpected server error';
-        controller.enqueue(encoder.encode(`${JSON.stringify({ type: 'error', error: message })}\n`));
+        if (!request.signal.aborted) {
+          const message =
+            error instanceof NoteGenerationError
+              ? friendlyGenerationMessage(error)
+              : 'Unexpected server error';
+          safeEnqueue(`${JSON.stringify({ type: 'error', error: message })}\n`);
+        }
       } finally {
-        controller.close();
+        if (!closed) {
+          try {
+            controller.close();
+          } catch {
+            // stream was cancelled by the client
+          }
+        }
       }
+    },
+    cancel() {
+      // Client cancelled the stream (e.g. a newer run started) — the for-await loop is torn down.
     },
   });
 

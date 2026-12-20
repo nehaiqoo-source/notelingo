@@ -125,9 +125,17 @@ export function TranscriptPane({
             </p>
           )}
 
+          <p
+            data-testid="consent-notice"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-snug text-slate-600"
+          >
+            AI transcription: audio stays in your browser and only text is sent to Fireworks. Make sure everyone in the
+            room consents before recording.
+          </p>
+
           <div className="flex items-center justify-between gap-2">
             <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              <span>Mic language</span>
+              <span>Mic language (hint)</span>
               <select
                 data-testid="mic-lang"
                 value={micLanguage}
