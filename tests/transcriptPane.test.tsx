@@ -9,18 +9,15 @@ const baseProps = (overrides: Partial<TranscriptPaneProps> = {}): TranscriptPane
   turns: [],
   pasteText: '',
   interimText: '',
-  listeningRole: null,
+  listening: false,
   micSupported: true,
   micError: null,
-  micLanguage: 'en-US',
-  onStartRole: vi.fn(),
-  onStopMic: vi.fn(),
+  onToggleMic: vi.fn(),
   onAddTurn: vi.fn(),
   onUpdateTurn: vi.fn(),
   onDeleteTurn: vi.fn(),
   onLoadSample: vi.fn(),
   onPasteChange: vi.fn(),
-  onMicLanguageChange: vi.fn(),
   onModeChange: vi.fn(),
   ...overrides,
 });
@@ -28,52 +25,47 @@ const baseProps = (overrides: Partial<TranscriptPaneProps> = {}): TranscriptPane
 describe('TranscriptPane', () => {
   afterEach(cleanup);
 
-  it('renders speaker-tagged turns', () => {
+  it('renders plain turns without speaker labels', () => {
     render(
       <TranscriptPane
         {...baseProps({
           turns: [
-            { id: 't1', speaker: 'Priya', text: 'We launch Dec 28.' },
-            { id: 't2', speaker: 'Arjun', text: 'I will fix the bug.' },
+            { id: 't1', text: 'We launch Dec 28.' },
+            { id: 't2', text: 'I will fix the bug.' },
           ],
         })}
       />,
     );
-    expect(screen.getByText('Priya')).toBeTruthy();
-    expect(screen.getByText('Arjun')).toBeTruthy();
     expect(screen.getByDisplayValue('We launch Dec 28.')).toBeTruthy();
+    expect(screen.getByDisplayValue('I will fix the bug.')).toBeTruthy();
+    expect(screen.queryByText(/Speaker A|Speaker B/)).toBeNull();
   });
 
-  it('parses pasted transcript, emits speaker-tagged turns and clears the textarea', () => {
+  it('parses pasted text into plain turns and clears the textarea', () => {
     const onAddTurn = vi.fn();
     const onPasteChange = vi.fn();
     render(
       <TranscriptPane
-        {...baseProps({
-          mode: 'paste',
-          pasteText: 'Priya: fever\nSpeaker B: 2 days',
-          onAddTurn,
-          onPasteChange,
-        })}
+        {...baseProps({ mode: 'paste', pasteText: 'fever for two days\ncough at night', onAddTurn, onPasteChange })}
       />,
     );
     fireEvent.click(screen.getByTestId('add-pasted'));
-    expect(onAddTurn).toHaveBeenCalledWith({ speaker: 'Priya', text: 'fever' });
-    expect(onAddTurn).toHaveBeenCalledWith({ speaker: 'Speaker B', text: '2 days' });
+    expect(onAddTurn).toHaveBeenCalledWith({ text: 'fever for two days' });
+    expect(onAddTurn).toHaveBeenCalledWith({ text: 'cough at night' });
     expect(onPasteChange).toHaveBeenCalledWith('');
   });
 
   it('shows a consult timer while the mic is listening', () => {
     vi.useFakeTimers();
     try {
-      const { rerender } = render(<TranscriptPane {...baseProps({ listeningRole: null })} />);
+      const { rerender } = render(<TranscriptPane {...baseProps({ listening: false })} />);
       expect(screen.queryByTestId('consult-timer')).toBeNull();
-      rerender(<TranscriptPane {...baseProps({ listeningRole: 'a' })} />);
+      rerender(<TranscriptPane {...baseProps({ listening: true })} />);
       act(() => {
         vi.advanceTimersByTime(2000);
       });
       expect(screen.getByTestId('consult-timer').textContent).toMatch(/00:02/);
-      rerender(<TranscriptPane {...baseProps({ listeningRole: null })} />);
+      rerender(<TranscriptPane {...baseProps({ listening: false })} />);
       expect(screen.getByTestId('consult-timer').textContent).toMatch(/00:02/);
     } finally {
       vi.useRealTimers();
@@ -85,6 +77,7 @@ describe('TranscriptPane', () => {
     const notice = screen.getByTestId('consent-notice').textContent ?? '';
     expect(notice).toMatch(/AI/i);
     expect(notice).toMatch(/consent/i);
+    expect(notice).toMatch(/detected automatically/i);
   });
 
   it('shows the mic error banner', () => {
@@ -101,16 +94,16 @@ describe('TranscriptPane', () => {
     expect(screen.getByTestId('mic-unsupported').textContent).toMatch(/Paste Transcript/);
   });
 
-  it('starts the mic for the pressed speaker and changes mic language', () => {
-    const onStartRole = vi.fn();
-    const onMicLanguageChange = vi.fn();
-    render(<TranscriptPane {...baseProps({ onStartRole, onMicLanguageChange })} />);
-    fireEvent.click(screen.getByTestId('mic-a'));
-    fireEvent.click(screen.getByTestId('mic-b'));
-    expect(onStartRole).toHaveBeenNthCalledWith(1, 'a');
-    expect(onStartRole).toHaveBeenNthCalledWith(2, 'b');
-    fireEvent.change(screen.getByTestId('mic-lang'), { target: { value: 'hi-IN' } });
-    expect(onMicLanguageChange).toHaveBeenCalledWith('hi-IN');
+  it('toggles the single mic button and shows listening state', () => {
+    const onToggleMic = vi.fn();
+    const { rerender } = render(<TranscriptPane {...baseProps({ onToggleMic })} />);
+    fireEvent.click(screen.getByTestId('mic-toggle'));
+    expect(onToggleMic).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('mic-toggle').textContent).toMatch(/Start speaking/);
+
+    rerender(<TranscriptPane {...baseProps({ onToggleMic, listening: true })} />);
+    expect(screen.getByTestId('mic-toggle').textContent).toMatch(/Stop listening/);
+    expect(screen.queryByTestId('mic-lang')).toBeNull();
   });
 
   it('switches input modes and loads a sample', () => {

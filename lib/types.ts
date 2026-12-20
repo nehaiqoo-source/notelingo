@@ -1,8 +1,5 @@
-export type SpeakerRole = 'a' | 'b';
-
 export interface Turn {
   id: string;
-  speaker: string;
   text: string;
 }
 
@@ -62,13 +59,12 @@ export interface StageMeta {
 }
 
 export interface UnderstandRequest {
-  turns: { speaker: string; text: string }[];
-  languageHint?: string;
+  turns: { text: string }[];
   contextSummary?: string;
 }
 
 export interface SummarizeRequest {
-  turns: { speaker: string; text: string }[];
+  turns: { text: string }[];
 }
 
 export interface SummarizeResponse {

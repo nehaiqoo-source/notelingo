@@ -14,7 +14,7 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie t
 
 ## What it does
 
-1. **Capture** — live mic with **Speaker A / Speaker B** buttons, live interim text and consult timer (Chrome/Edge Web Speech API). Fallbacks: paste a transcript (`Name:` prefixes supported) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
+1. **Capture** — one **Start speaking** button records live audio into a plain transcript with interim text and a consult timer (Chrome/Edge Web Speech API). No speaker labels to manage. Fallbacks: paste plain text (one line per sentence/paragraph) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
 2. **Understand** — Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task / owner / due), open questions, tone. Shown as live cards.
 3. **Plan** — a document plan: title, document type, audience, output language, tone and outline.
 4. **Write** — the final polished markdown document streams in **token-by-token** with a live cursor, speed chip, and **Copy / Download .md / Print** actions.
@@ -62,7 +62,7 @@ npm run build   # production build
 
 ```
 Browser (Chrome/Edge)
-  ├─ Web Speech API → live speaker-tagged transcript (Speaker A / Speaker B)
+  ├─ Web Speech API → live plain-text transcript (single mic button; language auto-detected)
   ├─ Paste parser (Name: prefixes) / 3 generic sample transcripts
   └─ React state only — no storage, no cookies, no database
           │  1) POST /api/understand  { turns }
@@ -87,7 +87,7 @@ Key files:
 - `lib/prompts.ts` — understand / plan / write prompts with no-invention guardrails
 - `lib/fireworks.ts` — `generateUnderstanding`, `generatePlan`, `streamDocument`, JSON-fence extraction, retry-once, routing meta
 - `app/api/understand|plan|write/route.ts` — validation, key checks, friendly error mapping, NDJSON streaming
-- `hooks/useSpeechRecognition.ts` — Web Speech API wrapper (speaker roles, auto-restart, error mapping)
+- `hooks/useSpeechRecognition.ts` — Web Speech API wrapper (start/stop, auto-restart, error mapping)
 - `components/PipelinePane.tsx` + `StageCard`, `UnderstandingCard`, `PlanCard`, `WriteCard`, `RoutingReceipt` — the visible process
 - `app/page.tsx` — orchestration, streaming NDJSON client, stale-request gate, rewrite-with-reused-understanding
 
@@ -95,7 +95,7 @@ Key files:
 
 | Route | Body | Response |
 |---|---|---|
-| `POST /api/summarize` | `{ turns: { speaker, text }[] }` | `{ summary, meta }` — used only when older turns are split off a long transcript |
+| `POST /api/summarize` | `{ turns: { text }[] }` | `{ summary, meta }` — used only when older turns are split off a long transcript |
 | `POST /api/understand` | `{ turns, languageHint?, contextSummary? }` | `{ understanding, meta }` |
 | `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage, languageHint?, contextSummary? }` | `{ plan, meta }` |
 | `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage, languageHint?, contextSummary? }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
@@ -113,7 +113,7 @@ The architecture deliberately mirrors the production practices in Deepgram's *De
 | Interruption-first / barge-in | New runs abort the in-flight run via `AbortController`; client cancels the stream and the server stops enqueuing |
 | Latency as UX | Time-to-first-words chip, per-stage latency, total wall time in the Routing Receipt |
 | Summarize older context (don't just truncate) | `splitTranscriptForContext` + `/api/summarize` → earlier-context summary reused by all stages |
-| Multilingual continuity + localization ≠ translation | Auto language detection, mic-language hint passed to Understand, native-phrasing instruction in Write |
+| Multilingual continuity + localization ≠ translation | Language auto-detected by Understand (no manual language picker), output defaults to the detected language, native-phrasing instruction in Write |
 | Layered guardrails (input → reasoning → output) | PII redaction before sending, no-invention prompt guardrails, deterministic output check |
 | Consent & AI disclosure | Consent/AI notice in the mic pane, footer disclaimer |
 | Prompt-as-code / versioning | `PROMPT_VERSION` stamped in every system prompt and shown in the Routing Receipt |
@@ -143,7 +143,7 @@ Select **Nexus Auto** (`auto`) as the model; restrict to Fireworks-hosted open m
 
 1. **0:00–0:30** Problem: everyone talks and loses it — meetings, lectures, calls, ideas; transcription alone is not enough.
 2. **0:30–0:50** Design: visible Capture → Understand → Plan → Write pipeline on Fireworks Nexus Auto; how Nexus was used to build it.
-3. **0:50–1:50** Live consult (Hindi/Hinglish or English) with Speaker A/B buttons → transcript fills live with timer.
+3. **0:50–1:50** Press Start speaking and talk (Hindi/Hinglish or English) → transcript fills live with timer; language is detected automatically.
 4. **1:50–3:00** "Understand & Write" → watch stages light up: understanding cards (decisions, action items), plan outline, then the document streaming token-by-token.
 5. **3:00–3:30** Switch template ("Email draft" / "Action items") and output language (Hindi → English) → only Plan + Write re-run, understanding reused; show Routing Receipt (which model served each stage).
 6. **3:30–3:50** Copy/download/print + "My favorite feature about Fireworks Nexus is…".
@@ -152,7 +152,7 @@ Select **Nexus Auto** (`auto`) as the model; restrict to Fireworks-hosted open m
 ## Limitations & disclaimer
 
 - Demo only — **AI can make mistakes. Review before sharing.** The app extracts and writes only what was said, but outputs should always be checked.
-- Live mic uses the browser Web Speech API — Chrome/Edge desktop only; Firefox/Safari users can use Paste Transcript or Samples.
+- Live mic uses the browser Web Speech API — Chrome/Edge desktop only; Firefox/Safari users can use Paste Transcript or Samples. Browser recognition listens in your device language (`navigator.language`); the model auto-detects the actual spoken language (including code-mixed Hinglish) from the transcript, and the document is written in that detected language unless you pick another output language.
 - Fireworks audio inference is deprecated, so speech-to-text runs in the browser and only text goes to Fireworks.
 - No accounts, database, audio storage, diarization or rich-text editor; output is rendered markdown (Copy / Download `.md` / Print).
 - Print via the Print button renders a clean document view; browser-menu print (Cmd+P) prints the app view.

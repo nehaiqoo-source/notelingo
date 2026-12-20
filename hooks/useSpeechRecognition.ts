@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SpeakerRole } from '@/lib/types';
 
 interface SpeechResultItem {
   0: { transcript: string };
@@ -47,10 +46,10 @@ export interface UseSpeechRecognitionOptions {
 
 export interface UseSpeechRecognitionResult {
   supported: boolean;
-  listeningRole: SpeakerRole | null;
+  listening: boolean;
   interimText: string;
   error: string | null;
-  start: (role: SpeakerRole) => void;
+  start: () => void;
   stop: () => void;
   clearError: () => void;
 }
@@ -60,7 +59,7 @@ export function useSpeechRecognition({
   onFinal,
 }: UseSpeechRecognitionOptions): UseSpeechRecognitionResult {
   const [supported, setSupported] = useState(false);
-  const [listeningRole, setListeningRole] = useState<SpeakerRole | null>(null);
+  const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -69,12 +68,12 @@ export function useSpeechRecognition({
   const langRef = useRef(lang);
   langRef.current = lang;
   const recRef = useRef<SpeechRecognitionLike | null>(null);
-  const activeRoleRef = useRef<SpeakerRole | null>(null);
+  const activeRef = useRef(false);
 
   useEffect(() => {
     setSupported(getCtor() !== null);
     return () => {
-      activeRoleRef.current = null;
+      activeRef.current = false;
       const rec = recRef.current;
       recRef.current = null;
       try {
@@ -86,8 +85,8 @@ export function useSpeechRecognition({
   }, []);
 
   const halt = useCallback(() => {
-    activeRoleRef.current = null;
-    setListeningRole(null);
+    activeRef.current = false;
+    setListening(false);
     setInterimText('');
     const rec = recRef.current;
     recRef.current = null;
@@ -98,90 +97,84 @@ export function useSpeechRecognition({
     }
   }, []);
 
-  const startInstance = useCallback(
-    (role: SpeakerRole) => {
-      const Ctor = getCtor();
-      if (!Ctor) return;
+  const startInstance = useCallback(() => {
+    const Ctor = getCtor();
+    if (!Ctor) return;
 
-      const rec = new Ctor();
-      rec.lang = langRef.current;
-      rec.continuous = true;
-      rec.interimResults = true;
+    const rec = new Ctor();
+    rec.lang = langRef.current;
+    rec.continuous = true;
+    rec.interimResults = true;
 
-      rec.onresult = (event) => {
-        let interim = '';
-        const startIndex = event.resultIndex ?? 0;
-        for (let i = startIndex; i < event.results.length; i++) {
-          const item = event.results[i];
-          const transcript = item?.[0]?.transcript ?? '';
-          if (item.isFinal) {
-            const text = transcript.trim();
-            if (text) onFinalRef.current(text);
-          } else {
-            interim += transcript;
-          }
-        }
-        setInterimText(interim);
-      };
-
-      rec.onerror = (event) => {
-        const code = event.error ?? 'unknown';
-        if (code === 'no-speech' || code === 'aborted') return;
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
-          setError('Microphone permission was denied. Allow mic access or use Paste Transcript.');
-        } else if (code === 'network') {
-          setError('Speech recognition needs an internet connection. Try Paste Transcript.');
-        } else if (code === 'audio-capture') {
-          setError('No microphone was found or it is busy. Check your microphone or use Paste Transcript.');
-        } else if (code === 'language-not-supported') {
-          setError('Speech recognition does not support the selected language. Try another language or use Paste Transcript.');
+    rec.onresult = (event) => {
+      let interim = '';
+      const startIndex = event.resultIndex ?? 0;
+      for (let i = startIndex; i < event.results.length; i++) {
+        const item = event.results[i];
+        const transcript = item?.[0]?.transcript ?? '';
+        if (item.isFinal) {
+          const text = transcript.trim();
+          if (text) onFinalRef.current(text);
         } else {
-          setError(`Speech recognition error: ${code}`);
+          interim += transcript;
         }
-        halt();
-      };
-
-      rec.onend = () => {
-        if (activeRoleRef.current === role && recRef.current === rec) {
-          try {
-            rec.start();
-          } catch {
-            // ignore restart failure
-          }
-        }
-      };
-
-      recRef.current = rec;
-      activeRoleRef.current = role;
-      setListeningRole(role);
-      setError(null);
-      try {
-        rec.start();
-      } catch {
-        setError('Could not start speech recognition. Check your microphone or use Paste Transcript.');
-        halt();
       }
-    },
-    [halt],
-  );
+      setInterimText(interim);
+    };
 
-  const start = useCallback(
-    (role: SpeakerRole) => {
-      const previous = recRef.current;
-      activeRoleRef.current = null;
-      if (previous) {
+    rec.onerror = (event) => {
+      const code = event.error ?? 'unknown';
+      if (code === 'no-speech' || code === 'aborted') return;
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        setError('Microphone permission was denied. Allow mic access or use Paste Transcript.');
+      } else if (code === 'network') {
+        setError('Speech recognition needs an internet connection. Try Paste Transcript.');
+      } else if (code === 'audio-capture') {
+        setError('No microphone was found or it is busy. Check your microphone or use Paste Transcript.');
+      } else if (code === 'language-not-supported') {
+        setError('Speech recognition does not support your device language. Try Paste Transcript.');
+      } else {
+        setError(`Speech recognition error: ${code}`);
+      }
+      halt();
+    };
+
+    rec.onend = () => {
+      if (activeRef.current && recRef.current === rec) {
         try {
-          previous.stop();
+          rec.start();
         } catch {
-          // ignore
+          // ignore restart failure
         }
       }
-      recRef.current = null;
-      setInterimText('');
-      startInstance(role);
-    },
-    [startInstance],
-  );
+    };
+
+    recRef.current = rec;
+    activeRef.current = true;
+    setListening(true);
+    setError(null);
+    try {
+      rec.start();
+    } catch {
+      setError('Could not start speech recognition. Check your microphone or use Paste Transcript.');
+      halt();
+    }
+  }, [halt]);
+
+  const start = useCallback(() => {
+    const previous = recRef.current;
+    activeRef.current = false;
+    if (previous) {
+      try {
+        previous.stop();
+      } catch {
+        // ignore
+      }
+    }
+    recRef.current = null;
+    setInterimText('');
+    startInstance();
+  }, [startInstance]);
 
   const stop = useCallback(() => {
     halt();
@@ -190,10 +183,9 @@ export function useSpeechRecognition({
   const clearError = useCallback(() => setError(null), []);
 
   useEffect(() => {
-    const role = activeRoleRef.current;
     const rec = recRef.current;
-    if (!role || !rec) return;
-    activeRoleRef.current = null;
+    if (!activeRef.current || !rec) return;
+    activeRef.current = false;
     recRef.current = null;
     try {
       rec.stop();
@@ -201,8 +193,8 @@ export function useSpeechRecognition({
       // ignore
     }
     setInterimText('');
-    startInstance(role);
+    startInstance();
   }, [lang, startInstance]);
 
-  return { supported, listeningRole, interimText, error, start, stop, clearError };
+  return { supported, listening, interimText, error, start, stop, clearError };
 }

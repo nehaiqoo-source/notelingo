@@ -7,21 +7,15 @@ import {
 } from '@/lib/transcript';
 
 describe('parsePastedTranscript', () => {
-  it('tags speaker prefixes', () => {
-    const turns = parsePastedTranscript('Priya: We launch Dec 28.\nSpeaker B : Agreed\nA: yes');
-    expect(turns.map((t) => [t.speaker, t.text])).toEqual([
-      ['Priya', 'We launch Dec 28.'],
-      ['Speaker B', 'Agreed'],
-      ['A', 'yes'],
-    ]);
+  it('turns every non-empty line into a plain turn', () => {
+    const turns = parsePastedTranscript('We launch on Dec 28.\nBudget is two lakh.\nA: yes');
+    expect(turns.map((t) => t.text)).toEqual(['We launch on Dec 28.', 'Budget is two lakh.', 'A: yes']);
+    expect(turns[0].id).toBe('turn-0');
   });
 
-  it('marks unprefixed lines as Speaker and skips blanks', () => {
-    const turns = parsePastedTranscript('\n  just talking  \n\nArjun.: fix by Friday');
-    expect(turns.map((t) => [t.speaker, t.text])).toEqual([
-      ['Speaker', 'just talking'],
-      ['Arjun.', 'fix by Friday'],
-    ]);
+  it('skips blank lines and trims whitespace', () => {
+    const turns = parsePastedTranscript('\n  just talking  \n\n  second line');
+    expect(turns.map((t) => t.text)).toEqual(['just talking', 'second line']);
   });
 
   it('returns empty for whitespace input', () => {
@@ -39,37 +33,29 @@ describe('hasContent', () => {
 
 describe('truncateTurns', () => {
   it('keeps everything under the limit', () => {
-    const out = truncateTurns([{ speaker: 'A', text: 'hello' }], 100);
+    const out = truncateTurns([{ text: 'hello' }], 100);
     expect(out.truncated).toBe(false);
     expect(out.turns).toHaveLength(1);
   });
 
   it('keeps newest turns within the limit', () => {
-    const turns = [
-      { speaker: 'A', text: 'a'.repeat(60) },
-      { speaker: 'B', text: 'b'.repeat(60) },
-      { speaker: 'A', text: 'c'.repeat(60) },
-    ];
+    const turns = [{ text: 'a'.repeat(60) }, { text: 'b'.repeat(60) }, { text: 'c'.repeat(60) }];
     const out = truncateTurns(turns, 130);
     expect(out.truncated).toBe(true);
     expect(out.turns.map((t) => t.text[0])).toEqual(['b', 'c']);
   });
 
   it('slices a single oversized turn from the end', () => {
-    const out = truncateTurns([{ speaker: 'A', text: 'x'.repeat(50) + 'TAIL' }], 10);
+    const out = truncateTurns([{ text: 'x'.repeat(50) + 'TAIL' }], 10);
     expect(out.truncated).toBe(true);
     expect(out.turns[0].text).toBe('xxxxxxTAIL');
   });
 });
 
 describe('formatTranscriptForPrompt', () => {
-  it('labels speakers and skips blanks', () => {
+  it('joins non-empty turn texts as plain lines', () => {
     expect(
-      formatTranscriptForPrompt([
-        { speaker: 'Priya', text: 'Hi' },
-        { speaker: 'Arjun', text: '  ' },
-        { speaker: 'Speaker', text: 'Hmm' },
-      ]),
-    ).toBe('Priya: Hi\nSpeaker: Hmm');
+      formatTranscriptForPrompt([{ text: 'Hi' }, { text: '  ' }, { text: ' Hmm ' }]),
+    ).toBe('Hi\nHmm');
   });
 });

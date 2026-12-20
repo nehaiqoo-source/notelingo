@@ -22,7 +22,7 @@ import { POST as postWrite } from '@/app/api/write/route';
 import { POST as postSummarize } from '@/app/api/summarize/route';
 import { NoteGenerationError } from '@/lib/fireworks';
 
-const turns = [{ speaker: 'Priya', text: 'We launch on December 28.' }];
+const turns = [{ text: 'We launch on December 28.' }];
 const understanding = {
   languageName: 'English',
   languageCode: 'en',

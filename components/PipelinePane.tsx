@@ -9,7 +9,6 @@ import { WriteCard, type OutputCheck } from './WriteCard';
 import type {
   PipelineEvent,
   Plan,
-  SpeakerRole,
   StageKey,
   StageMeta,
   StageStatus,
@@ -18,7 +17,7 @@ import type {
 
 export interface PipelinePaneProps {
   turnsCount: number;
-  listeningRole: SpeakerRole | null;
+  listening: boolean;
   running: boolean;
   status: Record<StageKey, StageStatus>;
   understanding: Understanding | null;
@@ -47,7 +46,7 @@ const SLOW_HINT_AFTER_SECONDS = 3;
 
 export function PipelinePane({
   turnsCount,
-  listeningRole,
+  listening,
   running,
   status,
   understanding,
@@ -83,7 +82,7 @@ export function PipelinePane({
     return () => clearInterval(id);
   }, [running]);
 
-  const captureStatus: StageStatus = listeningRole ? 'running' : turnsCount > 0 ? 'done' : 'pending';
+  const captureStatus: StageStatus = listening ? 'running' : turnsCount > 0 ? 'done' : 'pending';
   const hasMetas = Boolean(metas.understand || metas.plan || metas.write);
   const hasError = status.understand === 'error' || status.plan === 'error' || status.write === 'error';
 
@@ -93,7 +92,7 @@ export function PipelinePane({
   else if (status.plan === 'running') liveStatus = 'Planning document';
   else if (status.write === 'running') liveStatus = 'Writing document';
   else if (status.write === 'done') liveStatus = stale ? 'Transcript changed — ready to refresh' : 'Document ready';
-  else if (listeningRole) liveStatus = 'Listening';
+  else if (listening) liveStatus = 'Listening';
   else if (turnsCount > 0) liveStatus = 'Transcript ready — press Understand & Write';
 
   return (
@@ -141,7 +140,7 @@ export function PipelinePane({
         <StageCard step={1} title="Capture" status={captureStatus} testId="stage-capture">
           <div className="space-y-1.5">
             <p className="text-sm text-slate-600">
-              {listeningRole
+              {listening
                 ? 'Listening… keep speaking, the transcript updates live.'
                 : turnsCount > 0
                   ? `Transcript ready — ${turnsCount} turns.`

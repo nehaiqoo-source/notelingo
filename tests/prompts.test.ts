@@ -9,8 +9,8 @@ import { getTemplate } from '@/lib/templates';
 import type { Plan, Understanding } from '@/lib/types';
 
 const turns = [
-  { speaker: 'Priya', text: 'We will launch on December 28.' },
-  { speaker: 'Arjun', text: 'Main onboarding bug Friday tak fix kar dunga.' },
+  { text: 'We will launch on December 28.' },
+  { text: 'Main onboarding bug Friday tak fix kar dunga.' },
 ];
 
 const understanding: Understanding = {
@@ -41,11 +41,10 @@ const plan: Plan = {
 
 describe('buildUnderstandMessages', () => {
   it('returns system+user with transcript and guardrails', () => {
-    const msgs = buildUnderstandMessages({ turns, languageHint: 'hi-IN' });
+    const msgs = buildUnderstandMessages({ turns });
     expect(msgs.map((m) => m.role)).toEqual(['system', 'user']);
-    expect(msgs[1].content).toContain('Priya: We will launch on December 28.');
-    expect(msgs[1].content).toContain('Arjun: Main onboarding bug Friday tak fix kar dunga.');
-    expect(msgs[1].content).toContain('hi-IN');
+    expect(msgs[1].content).toContain('We will launch on December 28.');
+    expect(msgs[1].content).toContain('Main onboarding bug Friday tak fix kar dunga.');
     expect(msgs[0].content).toMatch(/only.*JSON|JSON only/i);
     expect(msgs[0].content).toMatch(/never invent/i);
     expect(msgs[0].content).toMatch(/null/i);
@@ -64,7 +63,7 @@ describe('buildPlanMessages', () => {
     expect(msgs[0].content).toMatch(/English/);
     expect(msgs[0].content).toMatch(/never add facts/i);
     expect(msgs[1].content).toContain('"intent": "meeting"');
-    expect(msgs[1].content).toContain('Priya: We will launch');
+    expect(msgs[1].content).toContain('We will launch on December 28.');
   });
 
   it('auto output language resolves to transcript language', () => {
@@ -95,7 +94,6 @@ describe('buildWriteMessages', () => {
   it('stamps the prompt version and includes context summary when provided', () => {
     const understand = buildUnderstandMessages({
       turns,
-      languageHint: 'hi-IN',
       contextSummary: 'Earlier the team agreed on a two lakh budget.',
     });
     expect(understand[0].content).toContain(PROMPT_VERSION);

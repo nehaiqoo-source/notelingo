@@ -308,28 +308,12 @@ describe('Home page', () => {
     expect(screen.getByTestId('capture-pii').textContent).toMatch(/2/);
   });
 
-  it('sends the mic language as a hint to understand', async () => {
-    const { calls } = standardFetch();
-    render(<Home />);
-    fireEvent.click(screen.getByTestId('mode-samples'));
-    fireEvent.click(screen.getByTestId('load-hi-client-call'));
-    fireEvent.click(screen.getByTestId('mode-mic'));
-    fireEvent.change(screen.getByTestId('mic-lang'), { target: { value: 'hi-IN' } });
-    fireEvent.click(screen.getByTestId('run-button'));
-    await screen.findByText('Document body sentence.');
-    const understandCall = calls.find((c) => c.url === '/api/understand')!;
-    expect(understandCall.body.languageHint).toBe('hi-IN');
-  });
 
   it('summarizes older turns of a long transcript and passes the summary through', async () => {
     const { calls } = standardFetch();
     render(<Home />);
     fireEvent.click(screen.getByTestId('mode-paste'));
-    const longText = [
-      `Priya: ${'a'.repeat(6000)}`,
-      `Arjun: ${'b'.repeat(6000)}`,
-      `Priya: ${'c'.repeat(6000)}`,
-    ].join('\n');
+    const longText = ['a'.repeat(6000), 'b'.repeat(6000), 'c'.repeat(6000)].join('\n');
     fireEvent.change(screen.getByTestId('paste-input'), { target: { value: longText } });
     fireEvent.click(screen.getByTestId('add-pasted'));
     fireEvent.click(screen.getByTestId('run-button'));
@@ -355,11 +339,7 @@ describe('Home page', () => {
     });
     render(<Home />);
     fireEvent.click(screen.getByTestId('mode-paste'));
-    const longText = [
-      `Priya: ${'a'.repeat(6000)}`,
-      `Arjun: ${'b'.repeat(6000)}`,
-      `Priya: ${'c'.repeat(6000)}`,
-    ].join('\n');
+    const longText = ['a'.repeat(6000), 'b'.repeat(6000), 'c'.repeat(6000)].join('\n');
     fireEvent.change(screen.getByTestId('paste-input'), { target: { value: longText } });
     fireEvent.click(screen.getByTestId('add-pasted'));
     fireEvent.click(screen.getByTestId('run-button'));

@@ -9,7 +9,7 @@ import type {
   Understanding,
 } from './types';
 
-type PromptTurns = { speaker: string; text: string }[];
+type PromptTurns = { text: string }[];
 
 function resolveOutputLanguage(outputLanguage: OutputLanguage, understanding: Understanding): string {
   if (outputLanguage === 'auto') {
@@ -22,12 +22,11 @@ export const PROMPT_VERSION = '2026.12.20.1';
 
 export function buildUnderstandMessages(input: {
   turns: PromptTurns;
-  languageHint?: string;
   contextSummary?: string;
 }): ChatMessage[] {
   const system = [
     `Prompt version: ${PROMPT_VERSION}.`,
-    'You are an expert listener and analyst. You read a speaker-labelled transcript and extract a deep, structured understanding of what was said.',
+    'You are an expert listener and analyst. You read a transcript and extract a deep, structured understanding of what was said.',
     'Reply with ONLY a single JSON object that matches the required schema. Do not add markdown, commentary or any text outside the JSON.',
     '',
     'STRICT GUARDRAILS:',
@@ -43,7 +42,6 @@ export function buildUnderstandMessages(input: {
   ].join('\n');
 
   const user = [
-    input.languageHint ? `Language hint from microphone: ${input.languageHint}` : null,
     input.contextSummary ? `Earlier context summary (older part of the transcript):\n${input.contextSummary}` : null,
     'Transcript:',
     formatTranscriptForPrompt(input.turns),

@@ -172,7 +172,7 @@ describe('PipelinePane', () => {
 
   const baseProps = (overrides: Partial<PipelinePaneProps> = {}): PipelinePaneProps => ({
     turnsCount: 0,
-    listeningRole: null,
+    listening: false,
     running: false,
     status: { understand: 'pending', plan: 'pending', write: 'pending' },
     understanding: null,

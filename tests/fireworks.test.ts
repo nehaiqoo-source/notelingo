@@ -20,8 +20,8 @@ import type {
 } from '@/lib/types';
 
 const turns = [
-  { speaker: 'Priya', text: 'We launch on December 28.' },
-  { speaker: 'Arjun', text: 'I will fix the onboarding bug by Friday.' },
+  { text: 'We launch on December 28.' },
+  { text: 'I will fix the onboarding bug by Friday.' },
 ];
 
 const understanding: Understanding = {

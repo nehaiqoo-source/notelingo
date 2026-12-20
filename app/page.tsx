@@ -19,7 +19,6 @@ import type {
   PipelineEvent,
   Plan,
   SampleTranscript,
-  SpeakerRole,
   StageKey,
   StageMeta,
   StageStatus,
@@ -32,10 +31,10 @@ import type {
 type ReceiptMeta = Partial<Record<StageKey, StageMeta>>;
 type PipelineError = { stage: StageKey; message: string } | null;
 
-const SPEAKER_FOR_ROLE: Record<SpeakerRole, string> = {
-  a: 'Speaker A',
-  b: 'Speaker B',
-};
+function detectBrowserLanguage(): string {
+  if (typeof navigator !== 'undefined' && navigator.language) return navigator.language;
+  return 'en-US';
+}
 
 const INITIAL_STATUS: Record<StageKey, StageStatus> = {
   understand: 'pending',
@@ -47,7 +46,7 @@ export default function Home() {
   const [mode, setMode] = useState<InputMode>('mic');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pasteText, setPasteText] = useState('');
-  const [micLanguage, setMicLanguage] = useState('en-US');
+  const [autoLang] = useState(detectBrowserLanguage);
   const [templateId, setTemplateId] = useState<TemplateId>('auto');
   const [outputLanguage, setOutputLanguage] = useState<OutputLanguage>('auto');
   const [redactPii, setRedactPii] = useState(false);
@@ -71,7 +70,6 @@ export default function Home() {
 
   const gateRef = useRef(createRequestGate());
   const abortRef = useRef<AbortController | null>(null);
-  const listeningRoleRef = useRef<SpeakerRole | null>(null);
   const turnSeqRef = useRef(0);
 
   const nextTurnId = () => {
@@ -79,26 +77,19 @@ export default function Home() {
     return `turn-${turnSeqRef.current}`;
   };
 
-  const addTurn = useCallback((speaker: string, text: string) => {
+  const addTurn = useCallback((text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    setTurns((prev) => [...prev, { id: `turn-${Date.now()}-${prev.length}`, speaker, text: trimmed }]);
+    setTurns((prev) => [...prev, { id: `turn-${Date.now()}-${prev.length}`, text: trimmed }]);
     setResultStale(true);
   }, []);
 
   const speech = useSpeechRecognition({
-    lang: micLanguage,
-    onFinal: (text) => {
-      const role = listeningRoleRef.current;
-      addTurn(role ? SPEAKER_FOR_ROLE[role] : 'Speaker', text);
-    },
+    lang: autoLang,
+    onFinal: (text) => addTurn(text),
   });
-  listeningRoleRef.current = speech.listeningRole;
 
-  const handleAddTurn = useCallback(
-    (t: { speaker: string; text: string }) => addTurn(t.speaker, t.text),
-    [addTurn],
-  );
+  const handleAddTurn = useCallback((t: { text: string }) => addTurn(t.text), [addTurn]);
 
   const handleUpdateTurn = useCallback((id: string, text: string) => {
     setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, text } : t)));
@@ -123,9 +114,7 @@ export default function Home() {
       reuseUnderstanding: boolean,
       overrides?: { templateId?: TemplateId; outputLanguage?: OutputLanguage },
     ) => {
-      const cleaned = turns
-        .map(({ speaker, text }) => ({ speaker, text: text.trim() }))
-        .filter((t) => t.text.length > 0);
+      const cleaned = turns.map(({ text }) => ({ text: text.trim() })).filter((t) => t.text.length > 0);
       if (cleaned.length === 0) return;
 
       const existingUnderstanding = understanding;
@@ -162,7 +151,7 @@ export default function Home() {
         : { turns: cleaned, masked: 0 };
       setPiiMaskedCount(masked);
 
-      let payloadTurns: { speaker: string; text: string }[];
+      let payloadTurns: { text: string }[];
       let summaryForRun: string | undefined;
 
       if (canReuse) {
@@ -231,7 +220,6 @@ export default function Home() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               turns: payloadTurns,
-              languageHint: micLanguage,
               contextSummary: summaryForRun,
             }),
             signal,
@@ -446,7 +434,6 @@ export default function Home() {
       outputLanguage,
       resultStale,
       redactPii,
-      micLanguage,
       contextSummary,
       applyStreamEvent,
     ],
@@ -494,7 +481,7 @@ export default function Home() {
 
   const handleModeChange = useCallback(
     (next: InputMode) => {
-      if (speech.listeningRole) speech.stop();
+      if (speech.listening) speech.stop();
       setMode(next);
     },
     [speech],
@@ -585,25 +572,22 @@ export default function Home() {
             turns={turns}
             pasteText={pasteText}
             interimText={speech.interimText}
-            listeningRole={speech.listeningRole}
+            listening={speech.listening}
             micSupported={speech.supported}
             micError={speech.error}
-            micLanguage={micLanguage}
-            onStartRole={(r) => speech.start(r)}
-            onStopMic={() => speech.stop()}
+            onToggleMic={() => (speech.listening ? speech.stop() : speech.start())}
             onAddTurn={handleAddTurn}
             onUpdateTurn={handleUpdateTurn}
             onDeleteTurn={handleDeleteTurn}
             onLoadSample={handleLoadSample}
             onPasteChange={setPasteText}
-            onMicLanguageChange={setMicLanguage}
             onModeChange={handleModeChange}
           />
 
           <div className="flex min-h-0 flex-col gap-3">
             <PipelinePane
               turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
-              listeningRole={speech.listeningRole}
+              listening={speech.listening}
               running={running}
               status={status}
               understanding={understanding}

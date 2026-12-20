@@ -1,21 +1,11 @@
 import type { Turn } from './types';
 
-const SPEAKER_PREFIX = /^([A-Za-z][A-Za-z0-9 .'_-]{0,24}?)\s*:\s*(.*)$/;
-
 export function parsePastedTranscript(text: string): Turn[] {
   const turns: Turn[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    const match = SPEAKER_PREFIX.exec(line);
-    let speaker = 'Speaker';
-    let body = line;
-    if (match) {
-      speaker = match[1].trim();
-      body = match[2].trim();
-    }
-    if (!body) continue;
-    turns.push({ id: `turn-${turns.length}`, speaker, text: body });
+    turns.push({ id: `turn-${turns.length}`, text: line });
   }
   return turns;
 }
@@ -48,9 +38,9 @@ export function truncateTurns<T extends { text: string }>(
   return { turns: kept, truncated: false };
 }
 
-export function formatTranscriptForPrompt(turns: { speaker: string; text: string }[]): string {
+export function formatTranscriptForPrompt(turns: { text: string }[]): string {
   return turns
-    .filter((t) => t.text.trim().length > 0)
-    .map((t) => `${t.speaker.trim() || 'Speaker'}: ${t.text.trim()}`)
+    .map((t) => t.text.trim())
+    .filter((text) => text.length > 0)
     .join('\n');
 }

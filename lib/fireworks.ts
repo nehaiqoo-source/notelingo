@@ -212,7 +212,6 @@ export async function generateUnderstanding(
     jsonSchema: understandingJsonSchema,
     messages: buildUnderstandMessages({
       turns: request.turns,
-      languageHint: request.languageHint,
       contextSummary: request.contextSummary,
     }),
     complete: deps.complete,

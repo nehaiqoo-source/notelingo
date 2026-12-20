@@ -61,13 +61,11 @@ export const planSchema = z.object({
 export const MAX_TOTAL_INPUT_CHARS = 200_000;
 
 const turnSchema = z.object({
-  speaker: z.string().trim().min(1),
   text: z.string().trim().min(1),
 });
 
 const baseRequestSchema = z.object({
   turns: z.array(turnSchema).min(1),
-  languageHint: z.string().trim().max(20).optional(),
   contextSummary: z.string().trim().max(4000).optional(),
 });
 

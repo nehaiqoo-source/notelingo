@@ -24,7 +24,7 @@ export function redactText(text: string): RedactResult {
   return { text: out, count };
 }
 
-export function redactTurns<T extends { speaker: string; text: string }>(
+export function redactTurns<T extends { text: string }>(
   turns: T[],
 ): { turns: T[]; masked: number } {
   let masked = 0;

@@ -33,7 +33,7 @@ const plan = {
   outline: [{ heading: 'Decisions', points: ['Launch Dec 28'] }],
 };
 
-const turns = [{ speaker: 'Speaker A', text: 'We launch on Dec 28.' }];
+const turns = [{ text: 'We launch on Dec 28.' }];
 
 describe('understandingSchema', () => {
   it('accepts valid understanding', () => {
@@ -69,15 +69,14 @@ describe('request schemas', () => {
 
   it('understandRequest rejects whitespace-only turn', () => {
     expect(
-      understandRequestSchema.safeParse({ turns: [{ speaker: 'Speaker A', text: '  ' }] }).success,
+      understandRequestSchema.safeParse({ turns: [{ text: '  ' }] }).success,
     ).toBe(false);
   });
 
-  it('understandRequest accepts optional languageHint and contextSummary', () => {
+  it('understandRequest accepts an optional contextSummary', () => {
     expect(
       understandRequestSchema.safeParse({
         turns,
-        languageHint: 'hi-IN',
         contextSummary: 'Earlier they agreed on a budget.',
       }).success,
     ).toBe(true);
@@ -86,7 +85,7 @@ describe('request schemas', () => {
   it('understandRequest rejects transcripts over the hard cap', () => {
     expect(
       understandRequestSchema.safeParse({
-        turns: [{ speaker: 'Speaker A', text: 'x'.repeat(200_001) }],
+        turns: [{ text: 'x'.repeat(200_001) }],
       }).success,
     ).toBe(false);
   });

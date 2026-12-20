@@ -44,12 +44,9 @@ describe('redactText', () => {
 
 describe('redactTurns', () => {
   it('returns redacted turns and total masked', () => {
-    const out = redactTurns([
-      { speaker: 'A', text: 'mail a@b.com' },
-      { speaker: 'B', text: 'call 9876543210' },
-    ]);
+    const out = redactTurns([{ text: 'mail a@b.com' }, { text: 'call 9876543210' }]);
     expect(out.masked).toBe(2);
     expect(out.turns[0].text).not.toContain('a@b.com');
-    expect(out.turns[0].speaker).toBe('A');
+    expect(out.turns[1].text).toContain('[PHONE]');
   });
 });
