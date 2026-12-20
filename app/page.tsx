@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MarkdownView } from '@/components/MarkdownView';
 import { NotesSidebar } from '@/components/NotesSidebar';
-import NotesAssistant from '@/components/NotesAssistant';
 import { PipelinePane } from '@/components/PipelinePane';
 import { TranscriptPane } from '@/components/TranscriptPane';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -44,15 +43,6 @@ const INITIAL_STATUS: Record<StageKey, StageStatus> = {
   understand: 'pending',
   plan: 'pending',
   write: 'pending',
-};
-
-const ASSISTANT_TEXT: Record<AssistantState, string> = {
-  idle: 'Hover, tap or pull her face while you record — or press Start speaking.',
-  listening: 'Listening with you… keep talking, she reacts as you speak.',
-  thinking: 'Thinking about what you said…',
-  writing: 'Writing your note…',
-  done: 'Done! Review, edit, or ask her to adjust the note.',
-  error: 'Something went wrong — retry when you are ready.',
 };
 
 export default function Home() {
@@ -884,6 +874,8 @@ export default function Home() {
               listening={speech.listening}
               micSupported={speech.supported}
               micError={speech.error}
+              assistantState={assistantState}
+              speakTick={speakTick}
               onToggleMic={() => (speech.listening ? speech.stop() : speech.start())}
               onAddTurn={handleAddTurn}
               onUpdateTurn={handleUpdateTurn}
@@ -894,18 +886,6 @@ export default function Home() {
             />
 
             <div className="flex min-h-0 min-w-0 flex-col gap-3">
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-panel/60 px-4 py-2.5 backdrop-blur-xl">
-                <NotesAssistant state={assistantState} speakTick={speakTick} />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white">
-                    Mina <span className="font-normal text-mist">· note assistant</span>
-                  </p>
-                  <p data-testid="assistant-status" className="text-xs text-mist">
-                    {ASSISTANT_TEXT[assistantState]}
-                  </p>
-                </div>
-              </div>
-
               <PipelinePane
                 turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
                 listening={speech.listening}

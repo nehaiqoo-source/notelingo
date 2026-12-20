@@ -14,7 +14,7 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie t
 
 ## What it does
 
-1. **Capture** — one **Start speaking** button records live audio into a plain transcript with interim text and a consult timer (Chrome/Edge Web Speech API). No speaker labels to manage. Fallbacks: paste plain text (one line per sentence/paragraph) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
+1. **Capture** — full-body living-portrait agent **Mina** sits in the capture pane (replacing the old mic orb) and reacts to the app: attentive listening with voice rings while you speak, thinking eyes while she understands, an animated pen writing on her tablet while your note streams, a happy sparkle when it is done. Press **Start speaking** to record live audio into a plain transcript with interim text and a consult timer (Chrome/Edge Web Speech API). Fallbacks: paste plain text (one line per sentence/paragraph) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
 2. **Understand** — Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task / owner / due), open questions, tone. Shown as live cards.
 3. **Plan** — a document plan: title, document type, audience, output language, tone and outline.
 4. **Write** — the final polished markdown document streams in **token-by-token** with a live cursor, speed chip, and **Copy / Download .md / Print** actions.
