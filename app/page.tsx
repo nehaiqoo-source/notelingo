@@ -508,65 +508,68 @@ export default function Home() {
   const showPrintNote = printMode && status.write === 'done' && documentText.trim().length > 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-4 p-4 md:p-6 print:hidden">
-        <header className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="studio-bg min-h-screen text-[#e8ecf5]">
+      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-5 md:px-8 md:py-6 print:hidden">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-glow via-[#8f7bff] to-cyan-glow shadow-[0_10px_30px_-10px_rgba(124,108,255,0.9)]">
+              <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" />
+              </svg>
+            </span>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                <span className="text-indigo-600">Note</span>Lingo
-              </h1>
-              <p className="text-sm text-slate-500">Speak anything. Watch it understand. Get something great.</p>
+              <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-white">NoteLingo</h1>
+              <p className="text-xs text-mist">Speak anything. Watch it understand. Get something great.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-xs text-slate-600">
-                <span>Template</span>
-                <select
-                  data-testid="template-select"
-                  value={templateId}
-                  onChange={(e) => handleTemplateChange(e.target.value as TemplateId)}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800"
-                >
-                  {TEMPLATE_LIST.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1.5 text-xs text-slate-600">
-                <span>Output language</span>
-                <select
-                  data-testid="output-language-select"
-                  value={outputLanguage}
-                  onChange={(e) => handleOutputLanguageChange(e.target.value as OutputLanguage)}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800"
-                >
-                  {OUTPUT_LANGUAGES.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+              <span>Template</span>
+              <select
+                data-testid="template-select"
+                value={templateId}
+                onChange={(e) => handleTemplateChange(e.target.value as TemplateId)}
+                className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
               >
-                <input
-                  type="checkbox"
-                  data-testid="pii-toggle"
-                  checked={redactPii}
-                  onChange={(e) => setRedactPii(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-indigo-600"
-                />
-                Redact PII before sending
-              </label>
-            </div>
+                {TEMPLATE_LIST.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist transition focus-within:border-violet-glow/50 hover:border-white/20">
+              <span>Write in</span>
+              <select
+                data-testid="output-language-select"
+                value={outputLanguage}
+                onChange={(e) => handleOutputLanguageChange(e.target.value as OutputLanguage)}
+                className="cursor-pointer bg-transparent text-xs font-medium text-fog outline-none [&>option]:bg-panel [&>option]:text-fog"
+              >
+                {OUTPUT_LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-fog transition hover:border-white/20"
+              title="Mask emails, phone numbers, card and ID numbers before text is sent to the model"
+            >
+              <input
+                type="checkbox"
+                data-testid="pii-toggle"
+                checked={redactPii}
+                onChange={(e) => setRedactPii(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#7c6cff]"
+              />
+              Redact PII before sending
+            </label>
           </div>
         </header>
 
-        <main className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <main className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <TranscriptPane
             mode={mode}
             turns={turns}
@@ -584,7 +587,7 @@ export default function Home() {
             onModeChange={handleModeChange}
           />
 
-          <div className="flex min-h-0 flex-col gap-3">
+          <div className="flex min-h-0 min-w-0 flex-col gap-3">
             <PipelinePane
               turnsCount={turns.filter((t) => t.text.trim().length > 0).length}
               listening={speech.listening}
@@ -612,17 +615,17 @@ export default function Home() {
           </div>
         </main>
 
-        <footer className="pb-2 text-center text-xs text-slate-400">
-          <p className="font-medium text-slate-500">Demo only — AI can make mistakes. Review before sharing.</p>
+        <footer className="pb-1 text-center text-[11px] text-mist/60">
+          <p className="font-medium text-mist">Demo only — AI can make mistakes. Review before sharing.</p>
           <p>Transcripts are sent to Fireworks for processing and are not stored by this app.</p>
         </footer>
       </div>
 
       {showPrintNote && (
         <div data-testid="print-note" className="hidden p-8 print:block">
-          <div className="mb-6 border-b border-slate-300 pb-3">
-            <h1 className="text-xl font-bold">{plan?.title ?? 'NoteLingo document'}</h1>
-            <p className="text-sm text-slate-600">{new Date().toLocaleString()}</p>
+          <div className="mb-6 border-b border-black/15 pb-3">
+            <h1 className="font-serif text-2xl text-black">{plan?.title ?? 'NoteLingo document'}</h1>
+            <p className="text-sm text-black/60">{new Date().toLocaleString()}</p>
           </div>
           <MarkdownView markdown={documentText} />
         </div>

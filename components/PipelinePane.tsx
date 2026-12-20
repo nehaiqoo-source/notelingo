@@ -96,19 +96,22 @@ export function PipelinePane({
   else if (turnsCount > 0) liveStatus = 'Transcript ready — press Understand & Write';
 
   return (
-    <div className="flex h-full min-h-[28rem] flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className="flex h-full min-h-[30rem] w-full min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-panel/60 px-4 py-3 backdrop-blur-xl">
         <div>
-          <h2 className="text-sm font-semibold tracking-tight text-slate-900">Process</h2>
-          <p className="text-[11px] text-slate-500">Watch it understand, plan and write — live.</p>
+          <h2 className="text-[15px] font-semibold tracking-tight text-white">Process</h2>
+          <p className="text-xs text-mist">Watch it understand, plan and write — live.</p>
         </div>
         {running && (
-          <span data-testid="total-timer" className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-            ⏱ {totalSeconds}s
+          <span
+            data-testid="total-timer"
+            className="rounded-full border border-amber-glow/25 bg-amber-glow/10 px-2.5 py-1 font-mono text-xs font-semibold text-amber-200"
+          >
+            {totalSeconds}s
           </span>
         )}
         {running && totalSeconds >= SLOW_HINT_AFTER_SECONDS && (
-          <span data-testid="slow-hint" className="text-xs text-slate-500">
+          <span data-testid="slow-hint" className="text-xs text-mist">
             Still working — Nexus Auto is on it…
           </span>
         )}
@@ -117,7 +120,7 @@ export function PipelinePane({
           data-testid="run-button"
           disabled={!canRun || running}
           onClick={onRun}
-          className="ml-auto rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="ml-auto rounded-xl bg-gradient-to-r from-violet-glow to-cyan-glow px-4 py-2.5 text-sm font-semibold text-white shadow-[0_8px_30px_-10px_rgba(124,108,255,0.9)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
         >
           {running ? 'Working…' : 'Understand & Write'}
         </button>
@@ -130,16 +133,16 @@ export function PipelinePane({
       {stale && (
         <p
           data-testid="stale-notice"
-          className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900"
+          className="rounded-xl border border-cyan-glow/25 bg-cyan-glow/[0.08] px-3.5 py-2 text-xs text-cyan-100"
         >
           Transcript changed since this document was generated — press Understand &amp; Write to refresh it.
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 pb-2 pr-1.5">
         <StageCard step={1} title="Capture" status={captureStatus} testId="stage-capture">
-          <div className="space-y-1.5">
-            <p className="text-sm text-slate-600">
+          <div className="space-y-2">
+            <p className="text-sm text-fog">
               {listening
                 ? 'Listening… keep speaking, the transcript updates live.'
                 : turnsCount > 0
@@ -147,22 +150,25 @@ export function PipelinePane({
                   : 'Speak with the mic, paste a transcript, or load a sample to begin.'}
             </p>
             {redactionOn && typeof piiMaskedCount === 'number' && piiMaskedCount > 0 && (
-              <p data-testid="capture-pii" className="text-xs text-emerald-800">
+              <p data-testid="capture-pii" className="text-xs text-mint">
                 PII masked before sending: {piiMaskedCount} item{piiMaskedCount === 1 ? '' : 's'}.
               </p>
             )}
             {contextSummary && (
-              <div data-testid="capture-context" className="rounded-lg border border-indigo-100 bg-indigo-50/60 px-2.5 py-2 text-xs text-indigo-900">
+              <div
+                data-testid="capture-context"
+                className="rounded-xl border border-violet-glow/20 bg-violet-glow/[0.07] px-3 py-2.5 text-xs text-violet-100"
+              >
                 <p className="font-semibold">
                   Earlier context summarized{summaryMeta ? ` by ${summaryMeta.servedModel}` : ''}
                 </p>
-                <p className="mt-0.5 leading-snug">{contextSummary}</p>
+                <p className="mt-0.5 leading-relaxed text-fog/90">{contextSummary}</p>
               </div>
             )}
             {contextWarning && (
               <p
                 data-testid="context-warning"
-                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
+                className="rounded-xl border border-amber-glow/25 bg-amber-glow/[0.08] px-3 py-2 text-xs text-amber-100"
               >
                 {contextWarning}
               </p>
@@ -178,23 +184,31 @@ export function PipelinePane({
           testId="stage-understand"
         >
           {status.understand === 'pending' && (
-            <p className="text-sm text-slate-400">Language, intent, people, decisions and action items will appear here.</p>
+            <p className="text-sm text-mist/70">Language, intent, people, decisions and action items will appear here.</p>
           )}
           {status.understand === 'running' && (
-            <p className="flex items-center gap-2 text-sm text-slate-500">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
-              Reading between the lines…
-            </p>
+            <div className="space-y-2">
+              <p className="flex items-center gap-2 text-sm text-fog">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-glow opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-glow" />
+                </span>
+                Reading between the lines…
+              </p>
+              <div className="h-1.5 w-1/2 overflow-hidden rounded-full bg-white/5">
+                <div className="animate-shimmer h-full w-full" />
+              </div>
+            </div>
           )}
           {status.understand === 'done' && understanding && <UnderstandingCard understanding={understanding} />}
           {status.understand === 'error' && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-2.5 text-sm text-rose-100">
               <span>{error?.stage === 'understand' ? error.message : 'Could not understand the transcript.'}</span>
               <button
                 type="button"
                 data-testid="retry-button"
                 onClick={onRetry}
-                className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                className="rounded-full border border-rose-glow/40 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-rose-100 transition hover:bg-white/[0.12]"
               >
                 Retry
               </button>
@@ -210,23 +224,31 @@ export function PipelinePane({
           testId="stage-plan"
         >
           {status.plan === 'pending' && (
-            <p className="text-sm text-slate-400">The document outline will appear here.</p>
+            <p className="text-sm text-mist/70">The document outline will appear here.</p>
           )}
           {status.plan === 'running' && (
-            <p className="flex items-center gap-2 text-sm text-slate-500">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
-              Shaping the outline…
-            </p>
+            <div className="space-y-2">
+              <p className="flex items-center gap-2 text-sm text-fog">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-glow opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-glow" />
+                </span>
+                Shaping the outline…
+              </p>
+              <div className="h-1.5 w-1/3 overflow-hidden rounded-full bg-white/5">
+                <div className="animate-shimmer h-full w-full" />
+              </div>
+            </div>
           )}
           {status.plan === 'done' && plan && <PlanCard plan={plan} />}
           {status.plan === 'error' && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-2.5 text-sm text-rose-100">
               <span>{error?.stage === 'plan' ? error.message : 'Could not plan the document.'}</span>
               <button
                 type="button"
                 data-testid="retry-button"
                 onClick={onRetry}
-                className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                className="rounded-full border border-rose-glow/40 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-rose-100 transition hover:bg-white/[0.12]"
               >
                 Retry
               </button>
@@ -240,9 +262,10 @@ export function PipelinePane({
           status={status.write}
           elapsedMs={metas.write?.latencyMs ?? null}
           testId="stage-write"
+          isLast
         >
           {status.write === 'pending' && (
-            <p className="text-sm text-slate-400">The polished document will stream here.</p>
+            <p className="text-sm text-mist/70">The polished document will stream here.</p>
           )}
           {status.write !== 'pending' && (
             <WriteCard
@@ -263,16 +286,16 @@ export function PipelinePane({
         {hasMetas && <RoutingReceipt meta={metas} />}
 
         {events && events.length > 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pipeline timeline</h3>
-            <ol data-testid="pipeline-timeline" className="mt-1.5 space-y-1 font-mono text-[11px] text-slate-600">
+          <div className="animate-rise rounded-2xl border border-white/[0.07] bg-black/25 p-4 backdrop-blur-xl">
+            <h3 className="text-xs font-semibold text-mist">Pipeline timeline</h3>
+            <ol data-testid="pipeline-timeline" className="mt-2 space-y-1 font-mono text-[11px] text-fog/90">
               {events.map((event, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="w-12 shrink-0 text-slate-400">
+                <li key={i} className="flex gap-2.5">
+                  <span className="w-12 shrink-0 text-mist/60">
                     +{((event.at - events[0].at) / 1000).toFixed(1)}s
                   </span>
-                  <span className="font-semibold text-slate-700">{event.type}</span>
-                  {event.detail && <span className="truncate text-slate-500">· {event.detail}</span>}
+                  <span className="font-semibold text-cyan-100/90">{event.type}</span>
+                  {event.detail && <span className="truncate text-mist">· {event.detail}</span>}
                 </li>
               ))}
             </ol>

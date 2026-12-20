@@ -4,30 +4,40 @@ import ReactMarkdown from 'react-markdown';
 
 export function MarkdownView({ markdown }: { markdown: string }) {
   return (
-    <div className="space-y-3 text-sm leading-relaxed text-slate-800">
+    <div className="md-body space-y-3 text-[15px] leading-relaxed text-[#2b3247]">
       <ReactMarkdown
         components={{
-          h1: ({ children }) => <h1 className="text-xl font-bold tracking-tight text-slate-900">{children}</h1>,
-          h2: ({ children }) => <h2 className="mt-4 text-base text-base font-semibold text-slate-900">{children}</h2>,
-          h3: ({ children }) => <h3 className="mt-3 text-sm font-semibold text-slate-800">{children}</h3>,
-          p: ({ children }) => <p className="text-sm leading-relaxed text-slate-700">{children}</p>,
-          ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">{children}</ul>,
-          ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">{children}</ol>,
+          h1: ({ children }) => (
+            <h1 className="text-[28px] leading-tight text-[#12172a]">{children}</h1>
+          ),
+          h2: ({ children }) => <h2 className="mt-5 text-[21px] leading-snug text-[#12172a]">{children}</h2>,
+          h3: ({ children }) => <h3 className="mt-4 text-[17px] leading-snug text-[#12172a]">{children}</h3>,
+          p: ({ children }) => <p className="text-[15px] leading-relaxed text-[#2b3247]">{children}</p>,
+          ul: ({ children }) => (
+            <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-[#2b3247]">{children}</ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal space-y-1.5 pl-5 text-[15px] leading-relaxed text-[#2b3247]">{children}</ol>
+          ),
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-          strong: ({ children }) => <strong className="font-semibold text-slate-900">{children}</strong>,
+          strong: ({ children }) => <strong className="font-semibold text-[#12172a]">{children}</strong>,
           code: ({ children }) => (
-            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">{children}</code>
+            <code className="rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono text-[12.5px] text-[#12172a]">
+              {children}
+            </code>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-indigo-200 pl-3 text-slate-600">{children}</blockquote>
+            <blockquote className="border-l-2 border-[#7c6cff]/50 pl-4 text-[#4a5268]">{children}</blockquote>
           ),
           table: ({ children }) => (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">{children}</table>
             </div>
           ),
-          th: ({ children }) => <th className="border-b border-slate-200 py-1.5 pr-3 text-xs uppercase tracking-wide text-slate-500">{children}</th>,
-          td: ({ children }) => <td className="border-b border-slate-100 py-1.5 pr-3 text-slate-700">{children}</td>,
+          th: ({ children }) => (
+            <th className="border-b border-black/10 py-2 pr-3 text-xs font-semibold text-[#4a5268]">{children}</th>
+          ),
+          td: ({ children }) => <td className="border-b border-black/[0.06] py-2 pr-3">{children}</td>,
         }}
       >
         {markdown}

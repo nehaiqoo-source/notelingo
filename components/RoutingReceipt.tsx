@@ -28,33 +28,33 @@ export function RoutingReceipt({ meta }: { meta: ReceiptMeta }) {
   return (
     <div
       data-testid="routing-receipt"
-      className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950"
+      className="animate-rise rounded-2xl border border-violet-glow/20 bg-gradient-to-br from-violet-glow/[0.08] via-transparent to-cyan-glow/[0.06] p-4 backdrop-blur-xl"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="rounded-full bg-gradient-to-r from-violet-glow to-cyan-glow px-3 py-1 text-[11px] font-semibold text-white">
           Served via Nexus Auto
         </span>
-        <span data-testid="receipt-totals" className="text-indigo-700">
+        <span data-testid="receipt-totals" className="font-mono text-xs text-fog">
           {totals.tokens} tokens · {(totals.latency / 1000).toFixed(1)}s total
         </span>
+        <p data-testid="prompt-version" className="ml-auto font-mono text-[10px] text-mist/70">
+          Prompt v{PROMPT_VERSION}
+        </p>
       </div>
-      <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {stages.map((k) => {
           const m = meta[k]!;
           return (
-            <div key={k} className="rounded-lg bg-white/70 px-2.5 py-1.5 ring-1 ring-indigo-100">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-500">{STAGE_LABEL[k]}</p>
-              <p className="font-mono text-[12px] font-semibold text-indigo-950">{m.servedModel}</p>
-              <p className="text-[11px] text-indigo-700">
+            <div key={k} className="rounded-xl border border-white/[0.07] bg-ink/40 px-3 py-2">
+              <p className="text-[11px] font-medium text-mist">{STAGE_LABEL[k]}</p>
+              <p className="truncate font-mono text-[12px] font-semibold text-cyan-100">{m.servedModel}</p>
+              <p className="font-mono text-[11px] text-mist">
                 {m.latencyMs} ms · {m.usage.totalTokens} tokens
               </p>
             </div>
           );
         })}
       </div>
-      <p data-testid="prompt-version" className="mt-2 text-[10px] text-indigo-500">
-        Prompt v{PROMPT_VERSION}
-      </p>
     </div>
   );
 }

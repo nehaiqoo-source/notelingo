@@ -10,57 +10,86 @@ export interface StageCardProps {
   elapsedMs?: number | null;
   testId: string;
   children: ReactNode;
+  isLast?: boolean;
 }
 
-const DOT_STYLE: Record<StageStatus, string> = {
-  pending: 'bg-slate-300',
-  running: 'bg-amber-500 animate-pulse',
-  done: 'bg-emerald-500',
-  error: 'bg-red-500',
+const NODE_STYLE: Record<StageStatus, string> = {
+  pending: 'border-white/15 bg-ink-2 text-mist',
+  running: 'border-transparent bg-gradient-to-br from-violet-glow to-cyan-glow text-white shadow-[0_0_22px_-4px_rgba(124,108,255,0.8)]',
+  done: 'border-mint/40 bg-mint/15 text-mint',
+  error: 'border-rose-glow/50 bg-rose-glow/15 text-rose-200',
 };
 
-const STATUS_LABEL: Record<StageStatus, string> = {
+const STATUS_TEXT: Record<StageStatus, string> = {
   pending: 'Pending',
   running: 'Running',
   done: 'Done',
   error: 'Error',
 };
 
-export function StageCard({ step, title, status, elapsedMs, testId, children }: StageCardProps) {
+const STATUS_DOT: Record<StageStatus, string> = {
+  pending: 'bg-white/20',
+  running: 'bg-cyan-glow animate-pulse',
+  done: 'bg-mint',
+  error: 'bg-rose-glow',
+};
+
+const PANEL_STYLE: Record<StageStatus, string> = {
+  pending: 'border-white/[0.07] bg-white/[0.02]',
+  running:
+    'border-violet-glow/40 bg-gradient-to-b from-violet-glow/[0.12] to-transparent bg-panel/80 shadow-[0_0_40px_-18px_rgba(124,108,255,0.55)]',
+  done: 'border-white/10 bg-panel/60',
+  error: 'border-rose-glow/30 bg-rose-glow/[0.05]',
+};
+
+export function StageCard({ step, title, status, elapsedMs, testId, children, isLast }: StageCardProps) {
   return (
-    <section
-      data-testid={testId}
-      data-status={status}
-      className={`relative rounded-2xl border bg-white p-4 shadow-sm transition ${
-        status === 'running' ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200'
-      }`}
-    >
-      <header className="flex items-center gap-2.5">
+    <section data-testid={testId} data-status={status} className="relative pl-11">
+      {/* Relay rail */}
+      {!isLast && (
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+          aria-hidden
+          className={`absolute left-[15px] top-9 bottom-[-20px] w-px ${
             status === 'done'
-              ? 'bg-emerald-100 text-emerald-800'
+              ? 'bg-gradient-to-b from-mint/60 to-white/10'
               : status === 'running'
-                ? 'bg-indigo-600 text-white'
-                : status === 'error'
-                  ? 'bg-red-100 text-red-700'
-                  : 'bg-slate-100 text-slate-500'
+                ? 'animate-shimmer'
+                : 'bg-white/10'
           }`}
-        >
-          {status === 'done' ? '✓' : step}
-        </span>
-        <h2 className="text-sm font-semibold tracking-tight text-slate-900">{title}</h2>
-        <span className={`h-2 w-2 rounded-full ${DOT_STYLE[status]}`} aria-hidden />
-        <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-          {STATUS_LABEL[status]}
-        </span>
-        {typeof elapsedMs === 'number' && status === 'done' && (
-          <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-            {(elapsedMs / 1000).toFixed(1)}s
-          </span>
+        />
+      )}
+
+      {/* Step node */}
+      <span
+        aria-hidden
+        className={`absolute left-0 top-0.5 flex h-8 w-8 items-center justify-center rounded-full border text-[12px] font-semibold ${NODE_STYLE[status]}`}
+      >
+        {status === 'done' ? (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          step
         )}
-      </header>
-      <div className="mt-3">{children}</div>
+      </span>
+
+      <div
+        className={`rounded-2xl border px-5 py-4 backdrop-blur-xl transition-colors ${PANEL_STYLE[status]}`}
+      >
+        <header className="flex items-center gap-2.5">
+          <h2 className="text-[15px] font-semibold tracking-tight text-white">{title}</h2>
+          <span className="flex items-center gap-1.5 text-xs text-mist">
+            <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} aria-hidden />
+            {STATUS_TEXT[status]}
+          </span>
+          {typeof elapsedMs === 'number' && status === 'done' && (
+            <span className="ml-auto rounded-full bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] text-fog">
+              {(elapsedMs / 1000).toFixed(1)}s
+            </span>
+          )}
+        </header>
+        <div className="mt-3">{children}</div>
+      </div>
     </section>
   );
 }

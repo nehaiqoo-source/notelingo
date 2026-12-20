@@ -1,14 +1,177 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-display), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-serif: var(--font-editorial), "Iowan Old Style", Georgia, serif;
+}
+
+@theme {
+  --color-ink: #0b0e17;
+  --color-ink-2: #0f1421;
+  --color-panel: #121828;
+  --color-panel-2: #171f33;
+  --color-rail: #232d45;
+  --color-mist: #8b95ad;
+  --color-fog: #c6cde0;
+  --color-violet-glow: #7c6cff;
+  --color-cyan-glow: #4cc9f0;
+  --color-amber-glow: #ffb454;
+  --color-mint: #3ddc97;
+  --color-rose-glow: #ff6b81;
+  --color-paper: #f7f5ef;
+  --color-paper-ink: #1c2130;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--color-ink);
+}
+
+body {
+  color: #e8ecf5;
+}
+
+::selection {
+  background: rgba(124, 108, 255, 0.45);
+  color: #fff;
+}
+
 :focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid var(--color-cyan-glow);
   outline-offset: 2px;
+}
+
+/* Subtle scrollbars that fit the dark workspace */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3550 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #2a3550;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Ambient studio backdrop */
+.studio-bg {
+  background:
+    radial-gradient(1100px 520px at 8% -8%, rgba(124, 108, 255, 0.16), transparent 60%),
+    radial-gradient(900px 480px at 96% 0%, rgba(76, 201, 240, 0.1), transparent 62%),
+    radial-gradient(700px 500px at 50% 110%, rgba(124, 108, 255, 0.08), transparent 65%),
+    var(--color-ink);
+}
+
+/* Paper sheet used for the final document */
+.paper-sheet {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0)),
+    var(--color-paper);
+  color: var(--color-paper-ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 24px 60px -28px rgba(0, 0, 0, 0.85);
+}
+
+.paper-sheet .md-body h1,
+.paper-sheet .md-body h2,
+.paper-sheet .md-body h3 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: #12172a;
+}
+
+@keyframes nl-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes nl-shimmer {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes nl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nl-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.animate-pulse-ring {
+  animation: nl-pulse-ring 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, rgba(124, 108, 255, 0) 0%, rgba(124, 108, 255, 0.28) 50%, rgba(124, 108, 255, 0) 100%);
+  background-size: 220% 100%;
+  animation: nl-shimmer 1.6s linear infinite;
+}
+
+.animate-rise {
+  animation: nl-rise 0.35s ease-out both;
+}
+
+.animate-caret {
+  animation: nl-blink 1s steps(2, start) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-ring,
+  .animate-shimmer,
+  .animate-rise,
+  .animate-caret,
+  .animate-pulse,
+  .animate-ping {
+    animation: none !important;
+  }
 }
 
 @media print {
   html,
   body {
     background: #fff !important;
+    color: #111 !important;
   }
 
   @page {
