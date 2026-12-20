@@ -1,3 +1,5 @@
+'use client';
+
 import type { CSSProperties } from 'react';
 
 export default function ContactButton({ className = '' }: { className?: string }) {

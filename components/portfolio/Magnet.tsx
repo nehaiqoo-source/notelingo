@@ -1,3 +1,5 @@
+'use client';
+
 import { useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 

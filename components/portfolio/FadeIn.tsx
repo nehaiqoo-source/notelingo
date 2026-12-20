@@ -1,3 +1,5 @@
+'use client';
+
 import { motion } from 'framer-motion';
 import { useMemo } from 'react';
 import type { CSSProperties, ElementType, ReactNode } from 'react';

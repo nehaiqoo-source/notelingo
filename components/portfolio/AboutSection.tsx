@@ -1,3 +1,5 @@
+'use client';
+
 import AnimatedText from './AnimatedText';
 import ContactButton from './ContactButton';
 import FadeIn from './FadeIn';

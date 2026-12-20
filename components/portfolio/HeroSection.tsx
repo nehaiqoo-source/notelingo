@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 import ContactButton from './ContactButton';
 import FadeIn from './FadeIn';
