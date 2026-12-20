@@ -785,14 +785,10 @@ export default function Home() {
             : 'idle';
 
   if (!mounted) {
-    return (
-      <div suppressHydrationWarning className="studio-bg flex min-h-screen items-center justify-center">
-        <div className="flex items-center gap-3 text-mist">
-          <span className="h-9 w-9 animate-pulse rounded-2xl bg-gradient-to-br from-violet-glow to-cyan-glow opacity-80" />
-          <span className="text-sm font-medium tracking-tight">Loading NoteLingo…</span>
-        </div>
-      </div>
-    );
+    // Keep the SSR shell to a single childless element: suppressHydrationWarning only
+    // covers the element it sits on, so browser extensions that inject attributes
+    // (bis_skin_checked) into nested nodes cannot trigger a hydration mismatch.
+    return <div suppressHydrationWarning className="studio-bg min-h-screen" />;
   }
 
   return (
