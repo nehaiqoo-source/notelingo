@@ -8,6 +8,9 @@ import {
 } from '@/lib/http';
 import { understandRequestSchema } from '@/lib/schema';
 
+// Allow slow Fireworks routes (e.g. summarization) on Vercel serverless functions.
+export const maxDuration = 60;
+
 export async function POST(request: Request): Promise<NextResponse> {
   const parsedBody = await parseJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;
