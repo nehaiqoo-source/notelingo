@@ -320,12 +320,12 @@ export default function Home() {
               setSummaryMeta(summaryData.meta);
               record('summarize.done', `${summaryData.meta.servedModel} · ${summaryData.meta.latencyMs}ms`);
             } else {
-              setContextWarning('Earlier context could not be summarized — using the recent transcript only.');
+              setContextWarning('Earlier context could not be summarized. Using the recent transcript only.');
               record('summarize.failed', summaryData.error ?? 'unknown error');
             }
           } catch {
             if (!isLatest() || signal.aborted) return;
-            setContextWarning('Earlier context could not be summarized — using the recent transcript only.');
+            setContextWarning('Earlier context could not be summarized. Using the recent transcript only.');
             record('summarize.failed', 'network error');
           }
         }
@@ -916,7 +916,7 @@ export default function Home() {
           </main>
 
           <footer className="pb-1 text-center text-[11px] text-mist/60">
-            <p className="font-medium text-mist">Demo only — AI can make mistakes. Review before sharing.</p>
+            <p className="font-medium text-mist">Demo only. AI can make mistakes, so review before sharing.</p>
             <p>Transcripts are sent to Fireworks for processing and are not stored by this app.</p>
           </footer>
         </div>

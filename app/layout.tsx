@@ -22,7 +22,7 @@ const instrument = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: 'NoteLingo — Speak anything. Watch it understand.',
+  title: 'NoteLingo: Speak anything. Watch it understand.',
   description:
     'Turn any voice conversation into a polished document through a visible Capture → Understand → Plan → Write pipeline.',
 };

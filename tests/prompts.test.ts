@@ -140,6 +140,23 @@ describe('buildWriteMessages', () => {
     expect(sys).toMatch(/not a literal translation/i);
   });
 
+  it('carries the humanizer rules in the write prompt', () => {
+    const sys = buildWriteMessages({
+      turns,
+      understanding,
+      plan,
+      template: getTemplate('clean'),
+      outputLanguage: 'en',
+    })[0].content;
+    expect(sys).toMatch(/humanizer/i);
+    expect(sys).toMatch(/not X but Y/i);
+    expect(sys).toMatch(/em dashes/i);
+    expect(sys).toMatch(/stock AI words/i);
+    expect(sys).toMatch(/chatbot residue/i);
+    expect(sys).toMatch(/sentence case for headings/i);
+    expect(sys).toMatch(/straight quotes/i);
+  });
+
   it('includes plan JSON, template write guidance and markdown-only rule', () => {
     const msgs = buildWriteMessages({
       turns,

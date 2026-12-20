@@ -10,7 +10,7 @@ export const SAMPLE_CONSULTS: SampleTranscript[] = [
     title: 'Team meeting · Product launch (English)',
     turns: turns('en-product-meeting', [
       'Hi everyone, Priya here. Thanks for joining. Today we need to lock the launch plan for our new app.',
-      'This is Arjun. Beta feedback is mostly positive — most users liked the quick setup, but a few hit a bug during onboarding.',
+      'This is Arjun. Beta feedback is mostly positive. Most users liked the quick setup, but a few hit a bug during onboarding.',
       'Okay. Are we still comfortable launching on December 28?',
       'Yes, December 28 works for engineering as long as the onboarding bug is fixed before then.',
       'Great, so we are deciding to launch on December 28. Also, we agreed to keep the first month free for early users.',

@@ -17,16 +17,16 @@ export const TEMPLATES: Record<TemplateId, TemplatePack> = {
     planGuidance:
       'Plan Meeting minutes with sections for attendees, topics discussed, key discussion points, decisions, action items (task, owner, due) and open questions. Include only people and items that appear in the transcript.',
     writeGuidance:
-      'Write professional meeting minutes: a title with date only if stated, attendees list, agenda/topics, concise discussion points, a Decisions section, an Action items section listing task — owner — due (use — when unknown), and Open questions.',
+      'Write professional meeting minutes: a title with date only if stated, attendees list, agenda/topics, concise discussion points, a Decisions section, an Action items section listing task, owner and due (use TBD when unknown), and Open questions.',
   },
   actions: {
     id: 'actions',
     label: 'Action items',
-    description: 'Just the tasks, owners and deadlines — ready to paste into a tracker.',
+    description: 'Just the tasks, owners and deadlines, ready to paste into a tracker.',
     planGuidance:
       'Plan a short action-items list: a one-line context, then every action item with its task, owner and due date. Owner and due must come from the transcript; leave them null when not stated.',
     writeGuidance:
-      'Write a concise action-items document: a one-line context sentence, then a markdown checklist or table of every action item with task, owner and due (use — when unknown). No long prose.',
+      'Write a concise action-items document: a one-line context sentence, then a markdown checklist or table of every action item with task, owner and due (use TBD when unknown). No long prose.',
   },
   lecture: {
     id: 'lecture',

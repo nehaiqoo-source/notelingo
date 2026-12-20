@@ -1,31 +1,29 @@
-# NoteLingo — Speak anything. Watch it understand. Get something great.
+# NoteLingo: Speak anything. Watch it understand. Get something great.
 
-A **universal voice → document workspace**. Speak naturally in any language — a meeting, a lecture, an interview, a client call, an idea — and watch the app work in front of you through a visible 4-stage pipeline:
+NoteLingo turns speech into a finished document. You talk about a meeting, a lecture, an interview, a client call or an idea, and the app shows its work as it goes: Capture, Understand, Plan, Write.
 
-**Capture → Understand → Plan → Write**
+It does more than transcribe. It reads what was said (language, intent, topics, people, decisions, action items, open questions, tone), plans a document, then streams a polished markdown file you can copy, download or print.
 
-Not just transcription. NoteLingo *understands* what was said (language, intent, topics, people, decisions, action items, open questions, tone), *plans* the document, then *writes* a polished markdown document token-by-token — copy it, download it, or print it.
+Built for the **Fireworks Ultra-fast Buildathon** (Dec 14 to 20, 2026). Indie track, Open-weight only category, powered by **Fireworks Nexus Auto** (`model: "auto"`).
 
-Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie track · Open-weight only · powered by **Fireworks Nexus Auto** (`model: "auto"`).
-
-> **Demo only — AI can make mistakes. Review before sharing.** Transcripts are sent to Fireworks for processing and are not stored by this app.
+> **Demo only. AI can make mistakes, so review before sharing.** Transcripts go to Fireworks for processing and this app does not store them.
 
 ---
 
 ## What it does
 
-1. **Capture** — full-body living-portrait agent **Mina** sits in the capture pane (replacing the old mic orb) and reacts to the app: attentive listening with voice rings while you speak, thinking eyes while she understands, an animated pen writing on her tablet while your note streams, a happy sparkle when it is done. Press **Start speaking** to record live audio into a plain transcript with interim text and a consult timer (Chrome/Edge Web Speech API). Fallbacks: paste plain text (one line per sentence/paragraph) or load one of three bundled samples (English team meeting, Hindi/Hinglish client call, Portuguese lecture).
-2. **Understand** — Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task / owner / due), open questions, tone. Shown as live cards.
-3. **Plan** — a document plan: title, document type, audience, output language, tone and outline.
-4. **Write** — the final polished markdown document streams in **token-by-token** with a live cursor, speed chip, and **Copy / Download .md / Print** actions.
-5. **Templates** — Auto, Meeting minutes, Action items, Lecture notes, Interview summary, Email draft, Clean notes.
-6. **Output languages** — Auto (match speech), English, Hindi, Hinglish, Spanish, Portuguese, German, French. Speak Hindi/Hinglish → get an English document (or any other language).
-7. **Rewrite with understanding reused** — changing the template or output language after a run skips Understand and re-runs only Plan + Write.
-8. **Routing Receipt** — per-stage served model, latency and tokens + totals, with a **Served via Nexus Auto** badge and prompt version stamp.
-9. **Reliability** — stale-request gate (old runs never overwrite newer ones), **AbortController barge-in** (a newer run cancels the in-flight one immediately), one retry on invalid structured output, friendly error + Retry per stage, stale-transcript notice after edits, and meta-less stream detection.
-10. **Long transcripts keep their context** — transcripts over ~12k characters are split: older turns are summarized by Fireworks (`/api/summarize`) into an "Earlier context summary" that flows through Understand, Plan and Write; if summarization fails the app degrades gracefully to the recent transcript with a visible warning.
-11. **Privacy & safety guardrails** — **Redact PII before sending** toggle (emails, phones, cards, IDs masked client-side before any text leaves the browser), AI/consent disclosure notice near the mic, deterministic **output check** (PII leak when redaction is on, AI meta-commentary, unclosed code fence, empty/short output), and versioned prompts.
-12. **Observability** — live **Pipeline timeline** (run started → summarize → understand → plan → first token → write done with model, latency, tokens), time-to-first-words chip, per-stage elapsed times, slow-stage acknowledgment cue, and an `aria-live` status region.
+1. **Capture.** A full-body living-portrait agent named **Mina** sits in the capture pane where the mic button used to be. She reacts to the app: voice rings and an attentive face while you speak, thinking eyes while she works out what you meant, an animated pen on her tablet while your note streams, and sparkles when the note is done. Press **Start speaking** to record live audio into a plain transcript with interim text and a timer (Chrome or Edge, Web Speech API). You can also paste text, one line per sentence or paragraph, or load one of three sample transcripts: an English team meeting, a Hindi/Hinglish client call, and a Portuguese lecture.
+2. **Understand.** Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task, owner, due), open questions, tone.
+3. **Plan.** A short document plan: title, document type, audience, output language, tone and outline.
+4. **Write.** The final markdown streams in token by token with a live cursor, a speed chip, and Copy, Download `.md` and Print actions. The write prompt follows the humanizer rules: plain direct sentences, no em dashes, no stock AI words, no chatbot phrases, sentence-case headings, straight quotes. The output check flags those tells if they slip through.
+5. **Templates.** Auto, Meeting minutes, Action items, Lecture notes, Interview summary, Email draft, Clean notes.
+6. **Output languages.** Auto (match the speech), English, Hindi, Hinglish, Spanish, Portuguese, German, French. Speak Hindi or Hinglish and get an English document, or any other language you pick.
+7. **Rewrite without re-listening.** Changing the template or output language after a run skips Understand and re-runs only Plan and Write.
+8. **Routing Receipt.** Shows the model that served each stage, its latency and tokens, the totals, a "Served via Nexus Auto" badge and the prompt version.
+9. **Reliability.** A stale-request gate stops an old run from overwriting a newer one. A new run cancels the one in flight with `AbortController`. Invalid structured output gets one retry. Every stage shows a clear error with a Retry button, edits to the transcript show a stale notice, and a write stream that ends without its meta event counts as interrupted.
+10. **Long transcripts keep their context.** Above about 12k characters, older turns are summarized by Fireworks (`/api/summarize`) into an earlier-context summary that goes through Understand, Plan and Write. If that summary fails, the app falls back to the recent transcript and says so.
+11. **Privacy and safety.** The Redact PII before sending toggle masks emails, phones, cards and ID numbers in the browser before any text leaves it. A consent notice sits by the mic. A deterministic output check flags PII leaks when redaction is on, AI meta-commentary, chatbot phrases, em dashes, stock AI words, curly quotes, unclosed code fences, and empty or very short output. Prompts are versioned.
+12. **Observability.** A live pipeline timeline (run started, summarize, understand, plan, first token, write done with model, latency and tokens), a time-to-first-words chip, per-stage elapsed times, a slow-stage note after 3 seconds, and an `aria-live` status region.
 
 ## Screenshots
 
@@ -33,7 +31,7 @@ _Add screenshots of the live transcript, Understanding cards, Plan outline, stre
 
 ## Quickstart
 
-Requirements: Node.js 22+ (built on Node 26), npm, Chrome or Edge for live mic.
+Requirements: Node.js 22 or newer (built on Node 26), npm, and Chrome or Edge for the live mic.
 
 ```bash
 npm install
@@ -47,14 +45,14 @@ npm run dev
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `FIREWORKS_API_KEY` | yes | — | Server-side only; never exposed to the browser |
+| `FIREWORKS_API_KEY` | yes | none | Server-side only; never exposed to the browser |
 | `FIREWORKS_MODEL` | no | `auto` | Nexus Auto routes each turn to the best available model |
 | `FIREWORKS_BASE_URL` | no | `https://api.fireworks.ai/inference/v1` | Fireworks OpenAI-compatible endpoint |
 
-### Tests & build
+### Tests and build
 
 ```bash
-npm test        # Vitest: 126 tests (unit, API routes, hook and component tests)
+npm test        # Vitest: 142 tests (unit, API routes, hook and component tests)
 npm run build   # production build
 ```
 
@@ -63,8 +61,8 @@ npm run build   # production build
 ```
 Browser (Chrome/Edge)
   ├─ Web Speech API → live plain-text transcript (single mic button; language auto-detected)
-  ├─ Paste parser (Name: prefixes) / 3 generic sample transcripts
-  └─ React state only — no storage, no cookies, no database
+  ├─ Paste parser / 3 sample transcripts
+  └─ React state only: no storage, no cookies, no database
           │  1) POST /api/understand  { turns }
           │  2) POST /api/plan        { turns, understanding, templateId, outputLanguage }
           │  3) POST /api/write       { turns, understanding, plan, templateId, outputLanguage }
@@ -81,45 +79,46 @@ Visible pipeline: Capture → Understand → Plan → Write (streaming markdown)
 
 Key files:
 
-- `lib/templates.ts` — template packs as plain data (label, description, plan/write guidance)
-- `lib/languages.ts` — output language list + prompt names
-- `lib/schema.ts` — zod schemas + strict JSON schemas sent to Fireworks structured outputs
-- `lib/prompts.ts` — understand / plan / write prompts with no-invention guardrails
-- `lib/fireworks.ts` — `generateUnderstanding`, `generatePlan`, `streamDocument`, JSON-fence extraction, retry-once, routing meta
-- `app/api/understand|plan|write/route.ts` — validation, key checks, friendly error mapping, NDJSON streaming
-- `hooks/useSpeechRecognition.ts` — Web Speech API wrapper (start/stop, auto-restart, error mapping)
-- `components/PipelinePane.tsx` + `StageCard`, `UnderstandingCard`, `PlanCard`, `WriteCard`, `RoutingReceipt` — the visible process
-- `app/page.tsx` — NoteLingo workspace (orchestration, streaming NDJSON client, stale-request gate, rewrite-with-reused-understanding)
-- `components/NotesAssistant.tsx` + `public/living-portrait.js` — the interactive living-portrait character (Mina) shown as the note-assistant avatar inside the workspace
+- `lib/templates.ts`: template packs as plain data (label, description, plan and write guidance)
+- `lib/languages.ts`: output language list and prompt names
+- `lib/schema.ts`: zod schemas and strict JSON schemas sent to Fireworks structured outputs
+- `lib/prompts.ts`: understand, plan, write and summarize prompts with no-invention and humanizer guardrails
+- `lib/outputCheck.ts`: deterministic output check, including humanizer tells
+- `lib/fireworks.ts`: `generateUnderstanding`, `generatePlan`, `streamDocument`, `summarizeTranscript`, JSON-fence extraction, retry-once, routing meta
+- `app/api/understand|plan|write|summarize/route.ts`: validation, key checks, friendly error mapping, NDJSON streaming
+- `hooks/useSpeechRecognition.ts`: Web Speech API wrapper (start and stop, auto-restart, error mapping)
+- `components/PipelinePane.tsx` plus `StageCard`, `UnderstandingCard`, `PlanCard`, `WriteCard`, `RoutingReceipt`: the visible process
+- `app/page.tsx`: NoteLingo workspace (orchestration, streaming NDJSON client, stale-request gate, rewrite with reused understanding)
+- `components/MinaAgent.tsx`, `components/NotesAssistant.tsx` and `public/living-portrait.js`: the full-body living-portrait character (Mina), her reactions to app states, and the WebGL portrait engine
 
 ### API contracts
 
 | Route | Body | Response |
 |---|---|---|
-| `POST /api/summarize` | `{ turns: { text }[] }` | `{ summary, meta }` — used only when older turns are split off a long transcript |
-| `POST /api/understand` | `{ turns, languageHint?, contextSummary? }` | `{ understanding, meta }` |
-| `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage, languageHint?, contextSummary? }` | `{ plan, meta }` |
-| `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage, languageHint?, contextSummary? }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
+| `POST /api/summarize` | `{ turns: { text }[] }` | `{ summary, meta }`, used only when older turns are split off a long transcript |
+| `POST /api/understand` | `{ turns, contextSummary? }` | `{ understanding, meta }` |
+| `POST /api/plan` | `{ turns, understanding, templateId, outputLanguage, contextSummary? }` | `{ plan, meta }` |
+| `POST /api/write` | `{ turns, understanding, plan, templateId, outputLanguage, contextSummary?, adjustment? }` | NDJSON stream: `{"type":"delta","text":"…"}` … `{"type":"meta","meta":{…}}` (or `{"type":"error","error":"…"}`) |
 
-`meta = { servedModel, latencyMs, usage: { promptTokens, completionTokens, totalTokens } }`. Requests are capped at 200,000 transcript characters server-side; `/api/write` stops streaming when the client aborts the request.
+`meta = { servedModel, latencyMs, usage: { promptTokens, completionTokens, totalTokens } }`. Requests are capped at 200,000 transcript characters on the server, and `/api/write` stops streaming when the client aborts the request.
 
 ## Guide-aligned engineering (Deepgram Voice AI Agents guide)
 
-The architecture deliberately mirrors the production practices in Deepgram's *Definitive Guide to Voice AI Agents* (2026):
+The architecture follows the production practices in Deepgram's *Definitive Guide to Voice AI Agents* (2026):
 
 | Guide principle | Where it lives in NoteLingo |
 |---|---|
-| Event-driven lifecycle & state signaling | 4-stage pipeline with explicit statuses (`pending/running/done/error`), `aria-live` status, live timeline |
-| Meta-communication / never dead air | Stage status lines, ticking total timer, slow-stage acknowledgment ("Still working — Nexus Auto is on it…") after 3s |
-| Interruption-first / barge-in | New runs abort the in-flight run via `AbortController`; client cancels the stream and the server stops enqueuing |
+| Event-driven lifecycle and state signaling | 4-stage pipeline with explicit statuses (`pending/running/done/error`), `aria-live` status, live timeline |
+| Meta-communication and no dead air | Stage status lines, ticking total timer, slow-stage note ("Still working. Nexus Auto is on it…") after 3s |
+| Interruption-first and barge-in | New runs abort the in-flight run via `AbortController`; the client cancels the stream and the server stops enqueuing |
 | Latency as UX | Time-to-first-words chip, per-stage latency, total wall time in the Routing Receipt |
-| Summarize older context (don't just truncate) | `splitTranscriptForContext` + `/api/summarize` → earlier-context summary reused by all stages |
-| Multilingual continuity + localization ≠ translation | Language auto-detected by Understand (no manual language picker), output defaults to the detected language, native-phrasing instruction in Write |
-| Layered guardrails (input → reasoning → output) | PII redaction before sending, no-invention prompt guardrails, deterministic output check |
-| Consent & AI disclosure | Consent/AI notice in the mic pane, footer disclaimer |
-| Prompt-as-code / versioning | `PROMPT_VERSION` stamped in every system prompt and shown in the Routing Receipt |
-| Observability & telemetry | Pipeline timeline events, per-stage served model/latency/tokens, output-check warnings in the receipt |
-| Graceful degradation | Summarize failure falls back to recent transcript with a warning; every stage shows friendly error + Retry |
+| Summarize older context instead of truncating it | `splitTranscriptForContext` and `/api/summarize`, with the summary reused by all stages |
+| Multilingual continuity and localization | Language auto-detected by Understand (no manual picker), output defaults to the detected language, native-phrasing instruction in Write |
+| Layered guardrails (input, reasoning, output) | PII redaction before sending, no-invention and humanizer prompt guardrails, deterministic output check |
+| Consent and AI disclosure | Consent notice in the capture pane, footer disclaimer |
+| Prompt-as-code and versioning | `PROMPT_VERSION` stamped in every system prompt and shown in the Routing Receipt |
+| Observability and telemetry | Pipeline timeline events, per-stage served model, latency and tokens, output-check warnings |
+| Graceful degradation | Summarize failure falls back to the recent transcript with a warning; every stage shows a friendly error and Retry |
 | Data minimization | No audio storage, no transcript persistence, server-side input caps |
 
 ## How Fireworks Nexus is used
@@ -132,29 +131,30 @@ nexus login
 nexus opencode      # or: nexus claude / nexus codex
 ```
 
-Select **Nexus Auto** (`auto`) as the model; restrict to Fireworks-hosted open models to stay in the **Open-weight only** category.
+Select **Nexus Auto** (`auto`) as the model, and restrict it to Fireworks-hosted open models to stay in the **Open-weight only** category.
 
-**At runtime:** every pipeline stage calls Fireworks with `model: "auto"`. Easy turns can go to fast open models; harder turns route to stronger models automatically. The **Routing Receipt** surfaces the model that actually served each stage (`response.model`), latency and tokens — proof of Nexus Auto use inside the product, not just for coding.
+**At runtime:** every pipeline stage calls Fireworks with `model: "auto"`. Easy turns can go to fast open models, and harder turns route to stronger models automatically. The **Routing Receipt** shows the model that actually served each stage (`response.model`), its latency and tokens, so you can see Nexus Auto at work inside the product.
 
-**Submission proof:** take two screenshots from your Nexus account with the Nexus Account ID visible (hide keys, email, billing):
-1. Analytics → Usage — dates, total tokens and model names for build week.
-2. Savings — last 7 days of savings and spend.
+**Submission proof:** take two screenshots from your Nexus account with the Nexus Account ID visible (hide keys, email and billing):
 
-## Demo video outline (≈4 minutes, own voice, no AI voiceover)
+1. Analytics → Usage: dates, total tokens and model names for build week.
+2. Savings: last 7 days of savings and spend.
 
-1. **0:00–0:30** Problem: everyone talks and loses it — meetings, lectures, calls, ideas; transcription alone is not enough.
-2. **0:30–0:50** Design: visible Capture → Understand → Plan → Write pipeline on Fireworks Nexus Auto; how Nexus was used to build it.
-3. **0:50–1:50** Press Start speaking and talk (Hindi/Hinglish or English) → transcript fills live with timer; language is detected automatically.
-4. **1:50–3:00** "Understand & Write" → watch stages light up: understanding cards (decisions, action items), plan outline, then the document streaming token-by-token.
-5. **3:00–3:30** Switch template ("Email draft" / "Action items") and output language (Hindi → English) → only Plan + Write re-run, understanding reused; show Routing Receipt (which model served each stage).
-6. **3:30–3:50** Copy/download/print + "My favorite feature about Fireworks Nexus is…".
-7. **3:50–4:00** Closing.
+## Demo video outline (about 4 minutes, own voice, no AI voiceover)
 
-## Limitations & disclaimer
+1. **0:00 to 0:30** Problem: people talk and the details get lost. Meetings, lectures, calls and ideas all end up as messy notes.
+2. **0:30 to 0:50** Design: the visible Capture, Understand, Plan, Write pipeline on Fireworks Nexus Auto, and how Nexus was used to build it.
+3. **0:50 to 1:50** Press Start speaking and talk in Hindi, Hinglish or English. The transcript fills live with a timer, Mina reacts as you speak, and the language is detected for you.
+4. **1:50 to 3:00** Press "Understand & Write". The stages light up: understanding cards (decisions, action items), the plan outline, then the document streaming token by token while Mina writes on her tablet.
+5. **3:00 to 3:30** Switch template ("Email draft" or "Action items") and output language (Hindi to English). Only Plan and Write re-run because the understanding is reused. Show the Routing Receipt with the model that served each stage.
+6. **3:30 to 3:50** Copy, download or print the note, then say "My favorite feature about Fireworks Nexus is…".
+7. **3:50 to 4:00** Closing.
 
-- Demo only — **AI can make mistakes. Review before sharing.** The app extracts and writes only what was said, but outputs should always be checked.
-- Live mic uses the browser Web Speech API — Chrome/Edge desktop only; Firefox/Safari users can use Paste Transcript or Samples. Browser recognition listens in your device language (`navigator.language`); the model auto-detects the actual spoken language (including code-mixed Hinglish) from the transcript, and the document is written in that detected language unless you pick another output language.
+## Limitations and disclaimer
+
+- Demo only. **AI can make mistakes, so review before sharing.** The app extracts and writes only what was said, but check the output before you send it anywhere.
+- The live mic uses the browser Web Speech API, so it works on desktop Chrome and Edge only. Firefox and Safari users can use Paste or Samples. Browser recognition listens in your device language (`navigator.language`). The model detects the actual spoken language, including code-mixed Hinglish, from the transcript, and writes the document in that language unless you pick another one.
 - Fireworks audio inference is deprecated, so speech-to-text runs in the browser and only text goes to Fireworks.
-- No accounts, database, audio storage, diarization or rich-text editor; output is rendered markdown (Copy / Download `.md` / Print).
-- Print via the Print button renders a clean document view; browser-menu print (Cmd+P) prints the app view.
-- `servedModel` shows the Fireworks model that served the turn (e.g. `deepseek-v4p1-flash-1214-ultrafast`), not `auto`.
+- No accounts, database, audio storage, diarization or rich-text editor. The output is rendered markdown with Copy, Download `.md` and Print.
+- The Print button renders a clean document view. Browser-menu print (Cmd+P) prints the app view.
+- `servedModel` shows the Fireworks model that served the turn (for example `deepseek-v4p1-flash-1214-ultrafast`), not `auto`.

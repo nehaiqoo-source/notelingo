@@ -5,6 +5,11 @@ const PII_PATTERNS: { label: string; pattern: RegExp }[] = [
 ];
 
 const META_PHRASE = /\bas an ai\b|\blanguage model\b|\bi cannot (help|assist)\b/i;
+const STOCK_AI_WORDS =
+  /\b(delve|showcase|showcases|showcasing|pivotal|crucial|robust|seamless|seamlessly|leverage|leveraging|tapestry|testament|underscore|underscores|meticulous|meticulously|vibrant|landscape|enhance|enhances|enhancing|intricate|intricacies|foster|fostering|navigate|unlock|elevate|game-changer|cutting-edge)\b/i;
+const CHATBOT_RESIDUE =
+  /\b(i hope this helps|hope this helps|here is a summary|here's a summary|let me know if|great question|feel free to ask|happy to help)\b/i;
+const DASHES = /[—–]| -- /;
 
 export interface OutputCheckResult {
   ok: boolean;
@@ -18,7 +23,7 @@ export function checkOutput(markdown: string, opts: { redactionOn: boolean }): O
   if (trimmed.length === 0) {
     warnings.push('Output is empty.');
   } else if (trimmed.length < 20) {
-    warnings.push('Output is very short — review it before sharing.');
+    warnings.push('Output is very short. Review it before sharing.');
   }
 
   if (opts.redactionOn) {
@@ -30,6 +35,23 @@ export function checkOutput(markdown: string, opts: { redactionOn: boolean }): O
 
   if (META_PHRASE.test(trimmed)) {
     warnings.push('Output contains AI meta-commentary instead of document content.');
+  }
+
+  if (DASHES.test(trimmed)) {
+    warnings.push('Humanizer: em or en dashes found. Use periods, commas or parentheses.');
+  }
+
+  const stock = trimmed.match(STOCK_AI_WORDS);
+  if (stock) {
+    warnings.push(`Humanizer: stock AI wording found ("${stock[0]}"). Use plainer words.`);
+  }
+
+  if (CHATBOT_RESIDUE.test(trimmed)) {
+    warnings.push('Humanizer: chatbot-style phrase found. Remove the wrapper.');
+  }
+
+  if (/[“”‘’]/.test(trimmed)) {
+    warnings.push('Humanizer: curly quotes found. Use straight quotes.');
   }
 
   const fences = trimmed.match(/```/g)?.length ?? 0;

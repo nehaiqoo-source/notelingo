@@ -111,13 +111,13 @@ export function PipelinePane({
     key === 'capture' ? captureStatus : status[key];
 
   let liveStatus = 'Waiting for transcript';
-  if (hasError) liveStatus = 'Error — review the message and retry';
+  if (hasError) liveStatus = 'Error. Review the message and retry';
   else if (status.understand === 'running') liveStatus = 'Understanding transcript';
   else if (status.plan === 'running') liveStatus = 'Planning document';
   else if (status.write === 'running') liveStatus = 'Writing document';
-  else if (status.write === 'done') liveStatus = stale ? 'Transcript changed — ready to refresh' : 'Document ready';
+  else if (status.write === 'done') liveStatus = stale ? 'Transcript changed, ready to refresh' : 'Document ready';
   else if (listening) liveStatus = 'Listening';
-  else if (turnsCount > 0) liveStatus = 'Transcript ready — press Understand & Write';
+  else if (turnsCount > 0) liveStatus = 'Transcript ready. Press Understand & Write';
 
   return (
     <div className="flex h-full min-h-[30rem] w-full min-w-0 flex-col gap-4">
@@ -145,7 +145,7 @@ export function PipelinePane({
         )}
         {running && totalSeconds >= SLOW_HINT_AFTER_SECONDS && (
           <span data-testid="slow-hint" className="text-xs text-mist">
-            Still working — Nexus Auto is on it…
+            Still working. Nexus Auto is on it…
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
@@ -211,7 +211,7 @@ export function PipelinePane({
           data-testid="stale-notice"
           className="rounded-xl border border-cyan-glow/25 bg-cyan-glow/[0.08] px-3.5 py-2 text-xs text-cyan-100"
         >
-          Transcript changed since this note was generated — press Understand &amp; Write to refresh it.
+          Transcript changed since this note was generated. Press Understand &amp; Write to refresh it.
         </p>
       )}
 
@@ -228,7 +228,7 @@ export function PipelinePane({
             <p className="mt-4 text-[15px] font-semibold text-white">Your corrected note appears here</p>
             <p className="mt-1 max-w-[46ch] text-sm leading-relaxed text-mist">
               Record or paste on the left, then press Understand &amp; Write. Grammar, structure and clarity are fixed
-              for you — and you can edit or ask AI to adjust it after.
+              for you, and you can edit it or ask AI to adjust it after.
             </p>
           </div>
         ) : (
@@ -256,7 +256,7 @@ export function PipelinePane({
                 {listening
                   ? 'Listening… keep speaking, the transcript updates live.'
                   : turnsCount > 0
-                    ? `Transcript ready — ${turnsCount} turns.`
+                    ? `Transcript ready: ${turnsCount} turns.`
                     : 'Speak with the mic, paste a transcript, or load a sample to begin.'}
               </p>
               {redactionOn && typeof piiMaskedCount === 'number' && piiMaskedCount > 0 && (
@@ -377,8 +377,8 @@ export function PipelinePane({
             <p className="text-sm text-fog">
               {status.write === 'pending' && 'The polished document will stream into the note above.'}
               {status.write === 'running' && 'Streaming the corrected note above…'}
-              {status.write === 'done' && 'Corrected note ready above — edit it, copy it, or ask AI to adjust it.'}
-              {status.write === 'error' && 'The note could not be finished — retry from the note above.'}
+              {status.write === 'done' && 'Corrected note ready above. Edit it, copy it, or ask AI to adjust it.'}
+              {status.write === 'error' && 'The note could not be finished. Retry from the note above.'}
             </p>
           </StageCard>
 

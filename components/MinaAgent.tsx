@@ -5,12 +5,12 @@ import NotesAssistant from './NotesAssistant';
 import type { AssistantState } from '@/lib/types';
 
 export const ASSISTANT_TEXT: Record<AssistantState, string> = {
-  idle: 'Hover, tap or pull her face while you record — or press Start speaking.',
-  listening: 'Listening with you… keep talking, she writes as you speak.',
+  idle: 'Hover, tap or pull her face while you record, or press Start speaking.',
+  listening: 'Listening with you. Keep talking and she writes as you speak.',
   thinking: 'Thinking about what you said…',
   writing: 'Writing your note on her tablet…',
-  done: 'Done! Review, edit, or ask her to adjust the note.',
-  error: 'Something went wrong — retry when you are ready.',
+  done: 'Done. Review it, edit it, or ask her to adjust the note.',
+  error: 'Something went wrong. Retry when you are ready.',
 };
 
 export interface MinaAgentProps {

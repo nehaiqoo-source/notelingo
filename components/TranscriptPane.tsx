@@ -108,7 +108,7 @@ export function TranscriptPane({
             value={pasteText}
             onChange={(e) => onPasteChange(e.target.value)}
             rows={5}
-            placeholder={'Paste or type what was said — one line per sentence or paragraph.\nWe detect the language and understand it for you.'}
+            placeholder={'Paste or type what was said, one line per sentence or paragraph.\nWe detect the language and understand it for you.'}
             className="w-full rounded-2xl border border-white/10 bg-black/25 p-4 text-sm leading-relaxed text-fog outline-none transition placeholder:text-mist/50 focus:border-violet-glow/50 focus:ring-2 focus:ring-violet-glow/20"
           />
           <button
@@ -158,7 +158,7 @@ export function TranscriptPane({
             key={turn.id}
             className="group rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-2.5 transition focus-within:border-violet-glow/40 hover:border-white/15"
           >
-            <div className="mb-0.5 flex items-center justify-end justify-end">
+            <div className="mb-0.5 flex items-center justify-end">
               <button
                 type="button"
                 data-testid={`delete-${turn.id}`}

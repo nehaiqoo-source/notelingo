@@ -86,7 +86,7 @@ export default function NotesAssistant({
     <div
       className={`notes-portrait-wrap ${className}`}
       id="magnetWrap"
-      title="Mina — your note assistant. Hover, tap or pull her face."
+      title="Mina, your note assistant. Hover, tap or pull her face."
     >
       <div className="hero-portrait-inner" id="magnetInner">
         <img id="faceFallback" src={FALLBACK} alt="Mina, your note assistant" />
