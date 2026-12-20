@@ -15,6 +15,7 @@ import { createRequestGate } from '@/lib/requestGate';
 import { TEMPLATE_LIST } from '@/lib/templates';
 import { hasContent } from '@/lib/transcript';
 import type {
+  AssistantState,
   InputMode,
   OutputCheck,
   OutputLanguage,
@@ -43,6 +44,15 @@ const INITIAL_STATUS: Record<StageKey, StageStatus> = {
   understand: 'pending',
   plan: 'pending',
   write: 'pending',
+};
+
+const ASSISTANT_TEXT: Record<AssistantState, string> = {
+  idle: 'Hover, tap or pull her face while you record — or press Start speaking.',
+  listening: 'Listening with you… keep talking, she reacts as you speak.',
+  thinking: 'Thinking about what you said…',
+  writing: 'Writing your note…',
+  done: 'Done! Review, edit, or ask her to adjust the note.',
+  error: 'Something went wrong — retry when you are ready.',
 };
 
 export default function Home() {
@@ -80,6 +90,7 @@ export default function Home() {
 
   const [notes, setNotes] = useState<SavedNote[]>([]);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [speakTick, setSpeakTick] = useState(0);
 
   const gateRef = useRef(createRequestGate());
   const abortRef = useRef<AbortController | null>(null);
@@ -101,6 +112,12 @@ export default function Home() {
     lang: autoLang,
     onFinal: (text) => addTurn(text),
   });
+
+  // Pulse the living-portrait assistant whenever the user is speaking (interim text / new turns).
+  useEffect(() => {
+    if (!speech.listening) return;
+    setSpeakTick((t) => t + 1);
+  }, [speech.listening, speech.interimText, turns.length]);
 
   const handleAddTurn = useCallback((t: { text: string }) => addTurn(t.text), [addTurn]);
 
@@ -763,6 +780,20 @@ export default function Home() {
   const canRun = hasContent(turns) && !running;
   const showPrintNote = printMode && status.write === 'done' && documentText.trim().length > 0;
 
+  const pipelineHasError =
+    status.understand === 'error' || status.plan === 'error' || status.write === 'error';
+  const assistantState: AssistantState = speech.listening
+    ? 'listening'
+    : status.understand === 'running' || status.plan === 'running'
+      ? 'thinking'
+      : status.write === 'running'
+        ? 'writing'
+        : pipelineHasError
+          ? 'error'
+          : status.write === 'done'
+            ? 'done'
+            : 'idle';
+
   if (!mounted) {
     return (
       <div suppressHydrationWarning className="studio-bg flex min-h-screen items-center justify-center">
@@ -864,13 +895,13 @@ export default function Home() {
 
             <div className="flex min-h-0 min-w-0 flex-col gap-3">
               <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-panel/60 px-4 py-2.5 backdrop-blur-xl">
-                <NotesAssistant />
+                <NotesAssistant state={assistantState} speakTick={speakTick} />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">
                     Mina <span className="font-normal text-mist">· note assistant</span>
                   </p>
-                  <p className="text-xs text-mist">
-                    She follows your cursor, blinks and reacts — hover, tap or pull her face while you record.
+                  <p data-testid="assistant-status" className="text-xs text-mist">
+                    {ASSISTANT_TEXT[assistantState]}
                   </p>
                 </div>
               </div>

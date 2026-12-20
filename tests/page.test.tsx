@@ -474,6 +474,22 @@ describe('Home page', () => {
     expect(screen.getByText('Edited body text.')).toBeTruthy();
   });
 
+  it('drives the living-portrait assistant with pipeline states', async () => {
+    const react = vi.fn();
+    (window as unknown as Record<string, unknown>).__minaReact = react;
+    try {
+      standardFetch();
+      render(<Home />);
+      await loadSampleAndRun();
+      await screen.findByText('Document body sentence.');
+      const states = react.mock.calls.map((c) => c[0]);
+      expect(states).toContain('done');
+      expect(screen.getByTestId('assistant-status').textContent).toMatch(/done/i);
+    } finally {
+      delete (window as unknown as Record<string, unknown>).__minaReact;
+    }
+  });
+
   it('shows a stale notice after a turn is edited post-run', async () => {
     standardFetch();
     render(<Home />);

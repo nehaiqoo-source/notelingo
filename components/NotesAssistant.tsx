@@ -1,17 +1,39 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import type { AssistantState } from '@/lib/types';
 
 const FALLBACK =
   'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261031_040619_2f6f349e-a4a7-40db-8e9b-03b6acd8b99a.png&w=1024&q=92';
 
+interface MinaWindow {
+  __faceEngine?: boolean;
+  __minaReact?: (state: AssistantState) => void;
+  __minaSpeak?: () => void;
+}
+
+export interface NotesAssistantProps {
+  className?: string;
+  state?: AssistantState;
+  speakTick?: number;
+}
+
 /**
- * The living portrait from the Mina landing page, reused as NoteLingo's note assistant.
- * The engine is a singleton bound to #magnetWrap / #faceGl, so it mounts on the /notes route only.
+ * The living portrait character (Mina), reused as NoteLingo's note assistant.
+ * The engine is a singleton bound to #magnetWrap / #faceGl; the app drives her mood
+ * through window.__minaReact (listening / thinking / writing / done / error) and
+ * window.__minaSpeak (a speech pulse while the user is talking).
  */
-export default function NotesAssistant({ className = '' }: { className?: string }) {
+export default function NotesAssistant({
+  className = '',
+  state = 'idle',
+  speakTick = 0,
+}: NotesAssistantProps) {
+  const stateRef = useRef<AssistantState>(state);
+  stateRef.current = state;
+
   useEffect(() => {
-    const w = window as unknown as { __faceEngine?: boolean };
+    const w = window as unknown as MinaWindow;
     if (w.__faceEngine) return;
     if (document.querySelector('script[data-living-portrait]')) return;
     const script = document.createElement('script');
@@ -20,6 +42,45 @@ export default function NotesAssistant({ className = '' }: { className?: string 
     script.setAttribute('data-living-portrait', 'true');
     document.body.appendChild(script);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const push = () => {
+      const api = (window as unknown as MinaWindow).__minaReact;
+      if (!api) return false;
+      api(stateRef.current);
+      return true;
+    };
+    if (!push()) {
+      timer = setInterval(() => {
+        if (cancelled || push()) {
+          if (timer) clearInterval(timer);
+          timer = null;
+        }
+      }, 150);
+    }
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+    };
+  }, [state]);
+
+  useEffect(() => {
+    if (!speakTick) return;
+    const fire = () => {
+      const fn = (window as unknown as MinaWindow).__minaSpeak;
+      if (!fn) return false;
+      fn();
+      return true;
+    };
+    if (fire()) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (fire() || ++tries > 20) clearInterval(timer);
+    }, 120);
+    return () => clearInterval(timer);
+  }, [speakTick]);
 
   return (
     <div

@@ -174,6 +174,25 @@
   let hairI = -1;   // -1 is her own hair, then each colour in turn
   const pullNow = [0, 0];
 
+  // ---- app reactions: let the host app drive her mood (listening / thinking / writing / done / error) ----
+  let appMode = 'idle', appModeAt = 0, speechPulse = -1e9;
+  window.__minaReact = (state) => {
+    const now = performance.now();
+    lastInput = now;
+    if (state === 'done') { appMode = 'idle'; awake = true; moodFace = null; startAct('wow', now); return; }
+    if (state === 'error') { appMode = 'idle'; moodFace = 'dizzy'; moodUntil = now + 2600; return; }
+    if (state === 'idle') { appMode = 'idle'; return; }
+    if (state === 'listening' || state === 'thinking' || state === 'writing') {
+      if (appMode !== state) { appModeAt = now; if (act && !pressed) endAct(); }
+      appMode = state; awake = true; moodFace = null;
+    }
+  };
+  window.__minaSpeak = () => {
+    const now = performance.now();
+    speechPulse = now; lastInput = now; awake = true;
+  };
+  window.__minaDebug = () => ({ appMode, awake, logical, faceB, act: !!act });
+
   const fileOf = cell => cell === 'rest' ? 'rest' : EYEFILE[cell];
   const setFace = (n, ms) => { logical = n; logicalMs = ms; };
   const setEye = (cell, ms) => { if (tex[fileOf(cell)]) { eyeNow = cell; eyeNowMs = ms; } };
@@ -305,7 +324,7 @@
 
     // acts when the page goes quiet
     if (act) { if (now - actT > act[actI][2]) advance(now); }
-    else if (!reduced && !pressed && tStart && now - Math.max(lastInput, tStart) > nextIdle) {
+    else if (!reduced && !pressed && appMode === 'idle' && tStart && now - Math.max(lastInput, tStart) > nextIdle) {
       if (!rotation.length) rotation = [...ROTATION];
       startAct(rotation.shift(), now); lastInput = now; nextIdle = 30000 + Math.random() * 15000;
       if (!awake) wake(now);
@@ -329,12 +348,18 @@
     else if (moodFace && now < moodUntil) want = moodFace;
     else if (shake > .55) want = shake > .92 ? 'sick' : 'wind';
     else if (zone && now - zoneSince > 80 && ZONES.hover[zone]) want = ZONES.hover[zone];
+    else if (appMode === 'listening' && now - speechPulse < 420) want = 'raised';
+    else if (appMode === 'writing') { const ph = (now - appModeAt) % 2600; if (ph < 800) want = 'tongue'; }
     if (want) setFace(want, want === 'rest' ? 110 : 90, now);
 
     // eyes: only over the resting face, and they go shut when she is left alone
     const neutral = logical === 'rest';
     if (neutral) {
+      const appEyes = appMode === 'thinking' ? ['n', 'nnw', 'upright', 'n'][Math.floor(now / 650) % 4]
+        : appMode === 'writing' ? ['downleft', 'left', 'downright', 'right'][Math.floor(now / 260) % 4]
+        : appMode === 'listening' && now - speechPulse < 420 ? 'rest' : null;
       if (wantEyes) setEye(wantEyes, 60, now);
+      else if (appEyes) setEye(appEyes, appMode === 'writing' ? 120 : 180, now);
       else if (!awake) setEye('closed', 200, now);
       else if (blinkStep >= 0) {
         const s = (now - blinkT) / 62 | 0;
@@ -352,8 +377,10 @@
     compose(now);
 
     // the head leans toward the pull, the cursor, and whatever the act asks
-    const tx = (pressed || handHeld ? (brush ? brush.px * .16 : 0) : awake ? (pu - .5) * .012 : 0) + wantLean[0] + Math.sin(now * .0009) * .0015;
-    const ty = (pressed || handHeld ? (brush ? brush.py * .16 : 0) : awake ? (pv - .46) * .008 : 0) + wantLean[1] + Math.sin(now * .0013) * .0022;
+    const appLeanX = appMode === 'writing' ? .008 : appMode === 'listening' ? Math.sin(now * .002) * .004 : appMode === 'thinking' ? Math.sin(now * .0015) * .004 : 0;
+    const appLeanY = appMode === 'writing' ? .006 : appMode === 'listening' ? Math.sin(now * .004) * .003 : appMode === 'thinking' ? -.004 : 0;
+    const tx = (pressed || handHeld ? (brush ? brush.px * .16 : 0) : awake ? (pu - .5) * .012 : 0) + wantLean[0] + appLeanX + Math.sin(now * .0009) * .0015;
+    const ty = (pressed || handHeld ? (brush ? brush.py * .16 : 0) : awake ? (pv - .46) * .008 : 0) + wantLean[1] + appLeanY + Math.sin(now * .0013) * .0022;
     lvX += ((tx - leanX) * 70 - lvX * 8) * dt; lvY += ((ty - leanY) * 70 - lvY * 8) * dt;
     leanX += lvX * dt; leanY += lvY * dt;
 

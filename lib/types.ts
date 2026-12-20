@@ -78,6 +78,8 @@ export interface PipelineEvent {
   detail?: string;
 }
 
+export type AssistantState = 'idle' | 'listening' | 'thinking' | 'writing' | 'done' | 'error';
+
 export interface PlanRequest extends UnderstandRequest {
   understanding: Understanding;
   templateId: TemplateId;
