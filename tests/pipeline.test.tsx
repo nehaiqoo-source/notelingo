@@ -6,6 +6,7 @@ import { PipelinePane, type PipelinePaneProps } from '@/components/PipelinePane'
 import { RoutingReceipt } from '@/components/RoutingReceipt';
 import { UnderstandingCard } from '@/components/UnderstandingCard';
 import { WriteCard } from '@/components/WriteCard';
+import { PROMPT_VERSION } from '@/lib/prompts';
 import type { Plan, StageMeta, Understanding } from '@/lib/types';
 
 const understanding: Understanding = {
@@ -114,6 +115,35 @@ describe('WriteCard', () => {
     render(<WriteCard text="# Streaming" status="running" meta={null} error={null} onRetry={vi.fn()} />);
     expect(screen.getByTestId('stream-cursor')).toBeTruthy();
   });
+
+  it('shows time-to-first-words and output check chips', () => {
+    const { rerender } = render(
+      <WriteCard
+        text="# Launch Minutes\n\nClean document body."
+        status="done"
+        meta={meta('glm-5p3', 1300)}
+        ttftMs={420}
+        outputCheck={{ ok: true, warnings: [] }}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('First words in 0.4s')).toBeTruthy();
+    expect(screen.getByTestId('output-check').textContent).toMatch(/passed/i);
+
+    rerender(
+      <WriteCard
+        text="# Launch Minutes\n\nClean document body."
+        status="done"
+        meta={meta('glm-5p3', 1300)}
+        ttftMs={420}
+        outputCheck={{ ok: false, warnings: ['Unclosed code fence in markdown.'] }}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('output-check').textContent).toMatch(/unclosed code fence/i);
+  });
 });
 
 describe('RoutingReceipt', () => {
@@ -133,6 +163,7 @@ describe('RoutingReceipt', () => {
     expect(screen.getByText('deepseek-ultrafast')).toBeTruthy();
     expect(screen.getAllByText('glm-5p3').length).toBe(2);
     expect(screen.getByTestId('receipt-totals').textContent).toMatch(/450/);
+    expect(screen.getByTestId('prompt-version').textContent).toContain(PROMPT_VERSION);
   });
 });
 
@@ -163,6 +194,43 @@ describe('PipelinePane', () => {
     expect(screen.getByTestId('stage-plan')).toBeTruthy();
     expect(screen.getByTestId('stage-write')).toBeTruthy();
     expect((screen.getByTestId('run-button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows context summary, PII masking, live status, slow hint and timeline', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <PipelinePane
+          {...baseProps({
+            turnsCount: 12,
+            canRun: true,
+            redactionOn: true,
+            piiMaskedCount: 3,
+            contextSummary: 'Earlier the team agreed on a two lakh budget.',
+            summaryMeta: meta('deepseek-ultrafast', 400),
+            events: [
+              { at: 1000, type: 'run.started' },
+              { at: 1400, type: 'summarize.done', detail: 'deepseek-ultrafast' },
+              { at: 2200, type: 'understand.done', detail: 'glm-5p3' },
+            ],
+          })}
+        />,
+      );
+      expect(screen.getByTestId('capture-pii').textContent).toMatch(/3/);
+      expect(screen.getByTestId('capture-context').textContent).toContain('two lakh budget');
+      expect(screen.getByTestId('live-status').textContent).toMatch(/ready|idle|waiting/i);
+      expect(screen.getByTestId('pipeline-timeline').textContent).toContain('understand.done');
+      expect(screen.queryByTestId('slow-hint')).toBeNull();
+
+      rerender(<PipelinePane {...baseProps({ turnsCount: 4, running: true, status: { understand: 'running', plan: 'pending', write: 'pending' } })} />);
+      act(() => {
+        vi.advanceTimersByTime(3200);
+      });
+      expect(screen.getByTestId('slow-hint').textContent).toMatch(/Nexus Auto/i);
+      expect(screen.getByTestId('live-status').textContent).toMatch(/understanding/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('calls onRun, renders results, stale notice and ticking total timer', () => {

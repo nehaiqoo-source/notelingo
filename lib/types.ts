@@ -63,6 +63,23 @@ export interface StageMeta {
 
 export interface UnderstandRequest {
   turns: { speaker: string; text: string }[];
+  languageHint?: string;
+  contextSummary?: string;
+}
+
+export interface SummarizeRequest {
+  turns: { speaker: string; text: string }[];
+}
+
+export interface SummarizeResponse {
+  summary: string;
+  meta: StageMeta;
+}
+
+export interface PipelineEvent {
+  at: number;
+  type: string;
+  detail?: string;
 }
 
 export interface PlanRequest extends UnderstandRequest {

@@ -80,6 +80,13 @@ describe('TranscriptPane', () => {
     }
   });
 
+  it('shows the AI/consent disclosure notice in mic mode', () => {
+    render(<TranscriptPane {...baseProps()} />);
+    const notice = screen.getByTestId('consent-notice').textContent ?? '';
+    expect(notice).toMatch(/AI/i);
+    expect(notice).toMatch(/consent/i);
+  });
+
   it('shows the mic error banner', () => {
     render(
       <TranscriptPane

@@ -18,11 +18,15 @@ function resolveOutputLanguage(outputLanguage: OutputLanguage, understanding: Un
   return getOutputLanguage(outputLanguage).promptName;
 }
 
+export const PROMPT_VERSION = '2026.12.20.1';
+
 export function buildUnderstandMessages(input: {
   turns: PromptTurns;
   languageHint?: string;
+  contextSummary?: string;
 }): ChatMessage[] {
   const system = [
+    `Prompt version: ${PROMPT_VERSION}.`,
     'You are an expert listener and analyst. You read a speaker-labelled transcript and extract a deep, structured understanding of what was said.',
     'Reply with ONLY a single JSON object that matches the required schema. Do not add markdown, commentary or any text outside the JSON.',
     '',
@@ -40,6 +44,7 @@ export function buildUnderstandMessages(input: {
 
   const user = [
     input.languageHint ? `Language hint from microphone: ${input.languageHint}` : null,
+    input.contextSummary ? `Earlier context summary (older part of the transcript):\n${input.contextSummary}` : null,
     'Transcript:',
     formatTranscriptForPrompt(input.turns),
   ]
@@ -57,10 +62,12 @@ export function buildPlanMessages(input: {
   understanding: Understanding;
   template: TemplatePack;
   outputLanguage: OutputLanguage;
+  contextSummary?: string;
 }): ChatMessage[] {
   const language = resolveOutputLanguage(input.outputLanguage, input.understanding);
 
   const system = [
+    `Prompt version: ${PROMPT_VERSION}.`,
     'You are an expert document planner. You plan the structure of a document that will be written from a transcript and its structured understanding.',
     'Reply with ONLY a single JSON object that matches the required schema. Do not add markdown, commentary or any text outside the JSON.',
     '',
@@ -81,9 +88,12 @@ export function buildPlanMessages(input: {
     'Understanding JSON:',
     JSON.stringify(input.understanding, null, 2),
     '',
+    input.contextSummary ? `Earlier context summary (older part of the transcript):\n${input.contextSummary}` : null,
     'Transcript:',
     formatTranscriptForPrompt(input.turns),
-  ].join('\n');
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 
   return [
     { role: 'system', content: system },
@@ -97,10 +107,12 @@ export function buildWriteMessages(input: {
   plan: Plan;
   template: TemplatePack;
   outputLanguage: OutputLanguage;
+  contextSummary?: string;
 }): ChatMessage[] {
   const language = resolveOutputLanguage(input.outputLanguage, input.understanding);
 
   const system = [
+    `Prompt version: ${PROMPT_VERSION}.`,
     'You are an expert writer. You write the final polished document from a transcript, its structured understanding and a plan.',
     'Output markdown only — no preamble, no commentary, no explanation, and do not wrap the whole document in code fences.',
     '',
@@ -108,6 +120,7 @@ export function buildWriteMessages(input: {
     '- Never invent facts, names, dates, owners or decisions. Use only what is in the transcript and understanding.',
     '- When an owner or due date is unknown, write "—" instead of guessing.',
     `- Write the document in ${language}.`,
+    '- Write natively in that language with natural phrasing and local conventions — not a literal translation.',
     '- Follow the plan outline and the template guidance closely; keep headings and bullets clean and scannable.',
     '- Start directly with the document title as a markdown heading.',
     '',
@@ -125,13 +138,30 @@ export function buildWriteMessages(input: {
     'Understanding JSON:',
     JSON.stringify(input.understanding, null, 2),
     '',
+    input.contextSummary ? `Earlier context summary (older part of the transcript):\n${input.contextSummary}` : null,
     'Transcript:',
     formatTranscriptForPrompt(input.turns),
-  ].join('\n');
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 
   return [
     { role: 'system', content: system },
     { role: 'user', content: user },
+  ];
+}
+
+export function buildSummarizeMessages(input: { turns: PromptTurns }): ChatMessage[] {
+  const system = [
+    `Prompt version: ${PROMPT_VERSION}.`,
+    'You are a precise note-taker. Summarize the earlier part of a transcript into a compact context brief (maximum ~150 words).',
+    'Keep every name, number, date, decision, question and action item accurate. Never invent anything.',
+    'Plain text only — no markdown headings, no preamble, no commentary.',
+  ].join('\n');
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: `Earlier transcript:\n${formatTranscriptForPrompt(input.turns)}` },
   ];
 }
 

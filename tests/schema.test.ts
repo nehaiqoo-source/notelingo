@@ -3,6 +3,7 @@ import {
   planJsonSchema,
   planRequestSchema,
   planSchema,
+  summarizeRequestSchema,
   understandingJsonSchema,
   understandingSchema,
   understandRequestSchema,
@@ -70,6 +71,28 @@ describe('request schemas', () => {
     expect(
       understandRequestSchema.safeParse({ turns: [{ speaker: 'Speaker A', text: '  ' }] }).success,
     ).toBe(false);
+  });
+
+  it('understandRequest accepts optional languageHint and contextSummary', () => {
+    expect(
+      understandRequestSchema.safeParse({
+        turns,
+        languageHint: 'hi-IN',
+        contextSummary: 'Earlier they agreed on a budget.',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('understandRequest rejects transcripts over the hard cap', () => {
+    expect(
+      understandRequestSchema.safeParse({
+        turns: [{ speaker: 'Speaker A', text: 'x'.repeat(200_001) }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('summarizeRequest rejects empty turns', () => {
+    expect(summarizeRequestSchema.safeParse({ turns: [] }).success).toBe(false);
   });
 
   it('planRequest accepts valid body', () => {

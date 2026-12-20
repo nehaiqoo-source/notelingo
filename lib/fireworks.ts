@@ -7,6 +7,7 @@ import type {
 import type { z } from 'zod';
 import {
   buildPlanMessages,
+  buildSummarizeMessages,
   buildUnderstandMessages,
   buildWriteMessages,
 } from './prompts';
@@ -15,6 +16,7 @@ import {
   planJsonSchema,
   planRequestSchema,
   planSchema,
+  summarizeRequestSchema,
   understandingJsonSchema,
   understandRequestSchema,
   understandingSchema,
@@ -29,6 +31,8 @@ import type {
   PlanRequest,
   PlanResponse,
   StageMeta,
+  SummarizeRequest,
+  SummarizeResponse,
   UnderstandRequest,
   UnderstandResponse,
   WriteRequest,
@@ -206,11 +210,67 @@ export async function generateUnderstanding(
     name: 'understanding',
     zodSchema: understandingSchema,
     jsonSchema: understandingJsonSchema,
-    messages: buildUnderstandMessages({ turns: request.turns }),
+    messages: buildUnderstandMessages({
+      turns: request.turns,
+      languageHint: request.languageHint,
+      contextSummary: request.contextSummary,
+    }),
     complete: deps.complete,
     model: deps.model,
   });
   return { understanding: data, meta };
+}
+
+export async function summarizeTranscript(
+  input: SummarizeRequest,
+  deps: StructuredDeps = {},
+): Promise<SummarizeResponse> {
+  const request = summarizeRequestSchema.parse(input);
+
+  let complete = deps.complete;
+  if (!complete) {
+    const apiKey = process.env.FIREWORKS_API_KEY;
+    if (!apiKey) throw new NoteGenerationError('not_configured', 'Missing FIREWORKS_API_KEY');
+    complete = createDefaultCompleter(apiKey);
+  }
+
+  const model = deps.model ?? process.env.FIREWORKS_MODEL ?? 'auto';
+  const sdkParams: ChatCompletionCreateParamsNonStreaming = {
+    model,
+    messages: buildSummarizeMessages({ turns: request.turns }) as ChatCompletionMessageParam[],
+    temperature: 0.2,
+    max_tokens: 600,
+  };
+
+  const started = performance.now();
+  let completion: ChatCompletionLike;
+  try {
+    completion = await complete(sdkParams as unknown as Record<string, unknown>);
+  } catch (error) {
+    throw new NoteGenerationError(
+      'upstream',
+      error instanceof Error ? error.message : 'Fireworks request failed',
+    );
+  }
+
+  const summary = (completion.choices?.[0]?.message?.content ?? '').trim();
+  if (!summary) {
+    throw new NoteGenerationError('invalid_output', 'The model returned an empty summary');
+  }
+
+  const usage = completion.usage;
+  return {
+    summary,
+    meta: {
+      servedModel: completion.model || 'auto',
+      latencyMs: Math.round(performance.now() - started),
+      usage: {
+        promptTokens: usage?.prompt_tokens ?? 0,
+        completionTokens: usage?.completion_tokens ?? 0,
+        totalTokens: usage?.total_tokens ?? 0,
+      },
+    },
+  };
 }
 
 export async function generatePlan(
@@ -227,6 +287,7 @@ export async function generatePlan(
       understanding: request.understanding,
       template: getTemplate(request.templateId),
       outputLanguage: request.outputLanguage,
+      contextSummary: request.contextSummary,
     }),
     complete: deps.complete,
     model: deps.model,
@@ -259,6 +320,7 @@ export async function* streamDocument(
     plan: request.plan,
     template: getTemplate(request.templateId),
     outputLanguage: request.outputLanguage,
+    contextSummary: request.contextSummary,
   });
 
   const sdkParams: ChatCompletionCreateParamsStreaming = {

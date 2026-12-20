@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlanMessages, buildUnderstandMessages, buildWriteMessages } from '@/lib/prompts';
+import {
+  PROMPT_VERSION,
+  buildPlanMessages,
+  buildUnderstandMessages,
+  buildWriteMessages,
+} from '@/lib/prompts';
 import { getTemplate } from '@/lib/templates';
 import type { Plan, Understanding } from '@/lib/types';
 
@@ -87,6 +92,36 @@ describe('buildPlanMessages', () => {
 });
 
 describe('buildWriteMessages', () => {
+  it('stamps the prompt version and includes context summary when provided', () => {
+    const understand = buildUnderstandMessages({
+      turns,
+      languageHint: 'hi-IN',
+      contextSummary: 'Earlier the team agreed on a two lakh budget.',
+    });
+    expect(understand[0].content).toContain(PROMPT_VERSION);
+    expect(understand[1].content).toContain('Earlier the team agreed on a two lakh budget.');
+    expect(
+      buildPlanMessages({
+        turns,
+        understanding,
+        template: getTemplate('meeting'),
+        outputLanguage: 'en',
+        contextSummary: 'Earlier context here.',
+      })[1].content,
+    ).toContain('Earlier context here.');
+  });
+
+  it('asks for native phrasing instead of literal translation in write', () => {
+    const sys = buildWriteMessages({
+      turns,
+      understanding,
+      plan,
+      template: getTemplate('clean'),
+      outputLanguage: 'hi',
+    })[0].content;
+    expect(sys).toMatch(/not a literal translation/i);
+  });
+
   it('includes plan JSON, template write guidance and markdown-only rule', () => {
     const msgs = buildWriteMessages({
       turns,

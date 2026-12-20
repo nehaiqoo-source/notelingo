@@ -58,26 +58,49 @@ export const planSchema = z.object({
   outline: z.array(z.object({ heading: z.string(), points: z.array(z.string()) })),
 });
 
-export const understandRequestSchema = z.object({
-  turns: z
-    .array(
-      z.object({
-        speaker: z.string().trim().min(1),
-        text: z.string().trim().min(1),
-      }),
-    )
-    .min(1),
+export const MAX_TOTAL_INPUT_CHARS = 200_000;
+
+const turnSchema = z.object({
+  speaker: z.string().trim().min(1),
+  text: z.string().trim().min(1),
 });
 
-export const planRequestSchema = understandRequestSchema.extend({
-  understanding: understandingSchema,
-  templateId: templateIdSchema,
-  outputLanguage: outputLanguageSchema,
+const baseRequestSchema = z.object({
+  turns: z.array(turnSchema).min(1),
+  languageHint: z.string().trim().max(20).optional(),
+  contextSummary: z.string().trim().max(4000).optional(),
 });
 
-export const writeRequestSchema = planRequestSchema.extend({
-  plan: planSchema,
-});
+const totalUnderCap = (value: { turns: { text: string }[] }) =>
+  value.turns.reduce((sum, turn) => sum + turn.text.length, 0) <= MAX_TOTAL_INPUT_CHARS;
+
+const capOptions = {
+  message: `Transcript is too long (max ${MAX_TOTAL_INPUT_CHARS} characters)`,
+  path: ['turns'],
+};
+
+export const understandRequestSchema = baseRequestSchema.refine(totalUnderCap, capOptions);
+
+export const summarizeRequestSchema = z
+  .object({ turns: z.array(turnSchema).min(1) })
+  .refine(totalUnderCap, capOptions);
+
+export const planRequestSchema = baseRequestSchema
+  .extend({
+    understanding: understandingSchema,
+    templateId: templateIdSchema,
+    outputLanguage: outputLanguageSchema,
+  })
+  .refine(totalUnderCap, capOptions);
+
+export const writeRequestSchema = baseRequestSchema
+  .extend({
+    understanding: understandingSchema,
+    templateId: templateIdSchema,
+    outputLanguage: outputLanguageSchema,
+    plan: planSchema,
+  })
+  .refine(totalUnderCap, capOptions);
 
 // ---- Strict JSON schemas for Fireworks structured outputs ----
 

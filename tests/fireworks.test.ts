@@ -5,6 +5,7 @@ import {
   generatePlan,
   generateUnderstanding,
   streamDocument,
+  summarizeTranscript,
 } from '@/lib/fireworks';
 import type {
   ChatCompleter,
@@ -159,6 +160,38 @@ describe('generatePlan', () => {
     const params = complete.mock.calls[0][0] as Record<string, any>;
     expect(params.response_format.json_schema).toMatchObject({ name: 'plan', strict: true });
     expect(params.response_format.json_schema.schema.required).toContain('outline');
+  });
+});
+
+describe('summarizeTranscript', () => {
+  it('returns a trimmed plain-text summary with routing meta', async () => {
+    const complete = vi
+      .fn<ChatCompleter>()
+      .mockResolvedValue(reply('  The team agreed on a budget and deadline.  ', 'deepseek-ultrafast'));
+    const out = await summarizeTranscript({ turns }, { complete });
+    expect(out.summary).toBe('The team agreed on a budget and deadline.');
+    expect(out.meta.servedModel).toBe('deepseek-ultrafast');
+    const params = complete.mock.calls[0][0] as Record<string, any>;
+    expect(params.temperature).toBe(0.2);
+    expect(params.max_tokens).toBe(600);
+    expect(params.response_format).toBeUndefined();
+    expect(params.model).toBe('auto');
+  });
+
+  it('throws invalid_output on empty summary and upstream on failure', async () => {
+    const empty = vi.fn<ChatCompleter>().mockResolvedValue(reply('   '));
+    await expect(summarizeTranscript({ turns }, { complete: empty })).rejects.toMatchObject({
+      code: 'invalid_output',
+    });
+    const failing = vi.fn<ChatCompleter>().mockRejectedValue(new Error('boom'));
+    await expect(summarizeTranscript({ turns }, { complete: failing })).rejects.toMatchObject({
+      code: 'upstream',
+    });
+  });
+
+  it('throws not_configured without a key or completer', async () => {
+    delete process.env.FIREWORKS_API_KEY;
+    await expect(summarizeTranscript({ turns })).rejects.toMatchObject({ code: 'not_configured' });
   });
 });
 

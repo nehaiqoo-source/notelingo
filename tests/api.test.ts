@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const genUnderstand = vi.fn();
 const genPlan = vi.fn();
 const genStream = vi.fn();
+const genSummarize = vi.fn();
 
 vi.mock('@/lib/fireworks', async (orig) => {
   const actual = await orig<typeof import('@/lib/fireworks')>();
@@ -11,12 +12,14 @@ vi.mock('@/lib/fireworks', async (orig) => {
     generateUnderstanding: (...args: unknown[]) => genUnderstand(...args),
     generatePlan: (...args: unknown[]) => genPlan(...args),
     streamDocument: (...args: unknown[]) => genStream(...args),
+    summarizeTranscript: (...args: unknown[]) => genSummarize(...args),
   };
 });
 
 import { POST as postUnderstand } from '@/app/api/understand/route';
 import { POST as postPlan } from '@/app/api/plan/route';
 import { POST as postWrite } from '@/app/api/write/route';
+import { POST as postSummarize } from '@/app/api/summarize/route';
 import { NoteGenerationError } from '@/lib/fireworks';
 
 const turns = [{ speaker: 'Priya', text: 'We launch on December 28.' }];
@@ -132,6 +135,37 @@ describe('POST /api/plan', () => {
       req({ turns, understanding, templateId: 'clinical', outputLanguage: 'en' }),
     );
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/summarize', () => {
+  beforeEach(() => {
+    process.env.FIREWORKS_API_KEY = 'fw_test';
+    genSummarize.mockReset();
+  });
+  afterEach(() => {
+    delete process.env.FIREWORKS_API_KEY;
+  });
+
+  it('returns 200 with summary and meta', async () => {
+    genSummarize.mockResolvedValue({ summary: 'Earlier context summary.', meta });
+    const res = await postSummarize(req({ turns }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ summary: 'Earlier context summary.', meta });
+  });
+
+  it('returns 400 for empty turns and 500 when key is missing', async () => {
+    expect((await postSummarize(req({ turns: [] }))).status).toBe(400);
+    delete process.env.FIREWORKS_API_KEY;
+    const res = await postSummarize(req({ turns }));
+    expect(res.status).toBe(500);
+  });
+
+  it('maps upstream failures to 502', async () => {
+    genSummarize.mockRejectedValue(new NoteGenerationError('upstream'));
+    const res = await postSummarize(req({ turns }));
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/unavailable/i);
   });
 });
 
