@@ -179,38 +179,11 @@ body {
   }
 }
 
-/* ===== Mina portfolio (root landing page) ===== */
-.mina-root {
-  font-family: 'Kanit', sans-serif;
-  color: #d7e2ea;
-  background: #0c0c0c;
-  overflow-x: clip;
-}
-
-.hero-heading {
-  background: linear-gradient(180deg, #646973 0%, #bbccd7 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Hero portrait with magnet */
-.hero-portrait-wrap {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  width: 400px;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  touch-action: pan-y;
-}
-.hero-portrait-inner {
-  transition: transform 0.6s ease-in-out;
-  will-change: transform;
-}
+/* ===== Living portrait character (Mina, the NoteLingo note assistant) ===== */
 .hero-portrait-inner {
   position: relative;
+  transition: transform 0.6s ease-in-out;
+  will-change: transform;
 }
 .hero-portrait-inner img {
   display: block;
@@ -277,23 +250,6 @@ body {
   display: block;
 }
 
-@media (min-width: 640px) {
-  .hero-portrait-wrap {
-    width: 500px;
-  }
-}
-@media (min-width: 768px) {
-  .hero-portrait-wrap {
-    width: 600px;
-  }
-}
-@media (min-width: 1024px) {
-  .hero-portrait-wrap {
-    width: clamp(640px, 78vh, 46vw);
-  }
-}
-
-/* Compact living-portrait avatar inside the NoteLingo workspace */
 .notes-portrait-wrap {
   position: relative;
   width: 76px;

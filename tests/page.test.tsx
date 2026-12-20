@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Home from '@/app/notes/page';
+import Home from '@/app/page';
 import type { Plan, StageMeta, Understanding } from '@/lib/types';
 
 const understanding: Understanding = {

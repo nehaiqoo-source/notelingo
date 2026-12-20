@@ -31,13 +31,6 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026) · Indie t
 
 _Add screenshots of the live transcript, Understanding cards, Plan outline, streaming document and Routing Receipt here before submitting._
 
-## Routes
-
-| Route | What it is |
-|---|---|
-| `/` | **Mina -- 3D Creator** portfolio landing page (hero with interactive living portrait, scroll marquee, about, services, stacking project cards) |
-| `/notes` | **NoteLingo** voice-to-document AI note workspace (Mina appears as the living note-assistant avatar) |
-
 ## Quickstart
 
 Requirements: Node.js 22+ (built on Node 26), npm, Chrome or Edge for live mic.
@@ -47,7 +40,7 @@ npm install
 cp .env.example .env.local
 # add your Fireworks API key to .env.local
 npm run dev
-# open http://localhost:3000 for the Mina portfolio, http://localhost:3000/notes for NoteLingo (Chrome)
+# open http://localhost:3000 in Chrome
 ```
 
 ### Environment variables
@@ -96,8 +89,8 @@ Key files:
 - `app/api/understand|plan|write/route.ts` — validation, key checks, friendly error mapping, NDJSON streaming
 - `hooks/useSpeechRecognition.ts` — Web Speech API wrapper (start/stop, auto-restart, error mapping)
 - `components/PipelinePane.tsx` + `StageCard`, `UnderstandingCard`, `PlanCard`, `WriteCard`, `RoutingReceipt` — the visible process
-- `app/notes/page.tsx` — NoteLingo workspace (orchestration, streaming NDJSON client, stale-request gate, rewrite-with-reused-understanding)
-- `app/page.tsx` + `components/portfolio/*` + `public/living-portrait.js` — Mina 3D creator portfolio landing page at `/` with the interactive living portrait; the same living portrait is reused as Mina, the note assistant avatar inside `/notes`
+- `app/page.tsx` — NoteLingo workspace (orchestration, streaming NDJSON client, stale-request gate, rewrite-with-reused-understanding)
+- `components/NotesAssistant.tsx` + `public/living-portrait.js` — the interactive living-portrait character (Mina) shown as the note-assistant avatar inside the workspace
 
 ### API contracts
 
