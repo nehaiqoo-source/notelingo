@@ -236,6 +236,34 @@ describe('PipelinePane', () => {
     expect((screen.getByTestId('run-button') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('shows only the corrected-note canvas by default and reveals process details on toggle', () => {
+    render(
+      <PipelinePane
+        {...baseProps({
+          turnsCount: 4,
+          canRun: true,
+          status: { understand: 'done', plan: 'done', write: 'done' },
+          understanding,
+          plan,
+          documentText: '# Launch Minutes\n\nCorrected body.',
+          metas: { understand: meta('deepseek-ultrafast'), plan: meta('glm-5p3'), write: meta('glm-5p3') },
+        })}
+      />,
+    );
+    expect(screen.getByText('Corrected body.')).toBeTruthy();
+    expect(screen.getByTestId('process-details').className).toContain('hidden');
+    expect(screen.getByTestId('step-write').getAttribute('data-status')).toBe('done');
+
+    fireEvent.click(screen.getByTestId('process-toggle'));
+    expect(screen.getByTestId('process-details').className).not.toContain('hidden');
+    expect(screen.getByTestId('understanding-summary')).toBeTruthy();
+  });
+
+  it('shows an empty note placeholder before any note exists', () => {
+    render(<PipelinePane {...baseProps()} />);
+    expect(screen.getByText(/Your corrected note appears here/i)).toBeTruthy();
+  });
+
   it('shows context summary, PII masking, live status, slow hint and timeline', () => {
     vi.useFakeTimers();
     try {
