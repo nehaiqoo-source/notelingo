@@ -140,7 +140,7 @@ describe('buildWriteMessages', () => {
     expect(sys).toMatch(/not a literal translation/i);
   });
 
-  it('carries the humanizer rules in the write prompt', () => {
+  it('carries the plain human writing rules in the write prompt', () => {
     const sys = buildWriteMessages({
       turns,
       understanding,
@@ -148,7 +148,7 @@ describe('buildWriteMessages', () => {
       template: getTemplate('clean'),
       outputLanguage: 'en',
     })[0].content;
-    expect(sys).toMatch(/humanizer/i);
+    expect(sys).toMatch(/human writing rules/i);
     expect(sys).toMatch(/not X but Y/i);
     expect(sys).toMatch(/em dashes/i);
     expect(sys).toMatch(/stock AI words/i);

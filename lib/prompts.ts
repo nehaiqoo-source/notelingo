@@ -123,7 +123,7 @@ export function buildWriteMessages(input: {
     '- Follow the plan outline and the template guidance closely; keep headings and bullets clean and scannable.',
     '- Start directly with the document title as a markdown heading.',
     '',
-    'HUMAN WRITING RULES (humanizer):',
+    'HUMAN WRITING RULES:',
     '- Write like a careful person taking notes, not a chatbot. State each point directly.',
     '- Do not use "not X but Y" or "not only X but also Y" contrasts, and no one-line closers that just repeat the point.',
     '- Do not use em dashes or en dashes. Use periods, commas, colons or parentheses.',

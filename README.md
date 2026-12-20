@@ -15,7 +15,7 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14 to 20, 2026). Indie tr
 1. **Capture.** A full-body living-portrait agent named **Mina** sits in the capture pane where the mic button used to be. She reacts to the app: voice rings and an attentive face while you speak, thinking eyes while she works out what you meant, an animated pen on her tablet while your note streams, and sparkles when the note is done. Press **Start speaking** and the words appear live at the bottom of the transcript as you talk. When you stop the mic, or pause for about a second and a half, NoteLingo writes the corrected version into the note tab on its own (Chrome or Edge, Web Speech API). The Upload Audio tab takes an mp3, wav, m4a or webm file, transcribes it in the browser with Whisper (multilingual, no extra API key), and writes the corrected note automatically. You can also paste text, one line per sentence or paragraph, or load one of three sample transcripts: an English team meeting, a Hindi/Hinglish client call, and a Portuguese lecture.
 2. **Understand.** Fireworks `auto` returns structured understanding: detected language, intent, summary, topics, key points, people, decisions, action items (task, owner, due), open questions, tone.
 3. **Plan.** A short document plan: title, document type, audience, output language, tone and outline.
-4. **Write.** The final markdown streams in token by token with a live cursor, a speed chip, and Copy, Download `.md` and Print actions. The write prompt follows the Humanizer skill (github.com/blader/humanizer): plain direct sentences, no em dashes, no stock AI words, no chatbot phrases, sentence-case headings, straight quotes. The output check flags those tells if they slip through.
+4. **Write.** The final markdown streams in token by token with a live cursor, a speed chip, and Copy, Download `.md` and Print actions. The write prompt follows plain human writing rules: direct sentences, no em dashes, no stock AI words, no chatbot phrases, sentence-case headings, straight quotes. The output check flags those tells if they slip through.
 5. **Templates.** Auto, Meeting minutes, Action items, Lecture notes, Interview summary, Email draft, Clean notes.
 6. **Output languages.** Auto (match the speech), English, Hindi, Hinglish, Spanish, Portuguese, German, French. Speak Hindi or Hinglish and get an English document, or any other language you pick.
 7. **Rewrite without re-listening.** Changing the template or output language after a run skips Understand and re-runs only Plan and Write.
@@ -82,8 +82,8 @@ Key files:
 - `lib/templates.ts`: template packs as plain data (label, description, plan and write guidance)
 - `lib/languages.ts`: output language list and prompt names
 - `lib/schema.ts`: zod schemas and strict JSON schemas sent to Fireworks structured outputs
-- `lib/prompts.ts`: understand, plan, write and summarize prompts with no-invention and humanizer guardrails
-- `lib/outputCheck.ts`: deterministic output check, including humanizer tells
+- `lib/prompts.ts`: understand, plan, write and summarize prompts with no-invention and plain-writing guardrails
+- `lib/outputCheck.ts`: deterministic output check, including AI-writing tells
 - `lib/fireworks.ts`: `generateUnderstanding`, `generatePlan`, `streamDocument`, `summarizeTranscript`, JSON-fence extraction, retry-once, routing meta
 - `app/api/understand|plan|write|summarize/route.ts`: validation, key checks, friendly error mapping, NDJSON streaming
 - `hooks/useSpeechRecognition.ts`: Web Speech API wrapper (start and stop, auto-restart, error mapping)
@@ -114,7 +114,7 @@ The architecture follows the production practices in Deepgram's *Definitive Guid
 | Latency as UX | Time-to-first-words chip, per-stage latency, total wall time in the Routing Receipt |
 | Summarize older context instead of truncating it | `splitTranscriptForContext` and `/api/summarize`, with the summary reused by all stages |
 | Multilingual continuity and localization | Language auto-detected by Understand (no manual picker), output defaults to the detected language, native-phrasing instruction in Write |
-| Layered guardrails (input, reasoning, output) | PII redaction before sending, no-invention and Humanizer (github.com/blader/humanizer) prompt guardrails, deterministic output check |
+| Layered guardrails (input, reasoning, output) | PII redaction before sending, no-invention and plain-writing prompt guardrails, deterministic output check |
 | Consent and AI disclosure | Consent notice in the capture pane, footer disclaimer |
 | Prompt-as-code and versioning | `PROMPT_VERSION` stamped in every system prompt and shown in the Routing Receipt |
 | Observability and telemetry | Pipeline timeline events, per-stage served model, latency and tokens, output-check warnings |

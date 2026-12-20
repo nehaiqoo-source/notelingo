@@ -37,7 +37,7 @@ describe('checkOutput', () => {
     expect(r.warnings.join(' ')).toMatch(/meta/i);
   });
 
-  it('warns on humanizer tells: dashes, stock AI words, chatbot residue and curly quotes', () => {
+  it('warns on AI-writing tells: dashes, stock AI words, chatbot residue and curly quotes', () => {
     const dash = checkOutput('# Notes\n\nWe launch soon — maybe next week, once the build is green.', {
       redactionOn: false,
     });

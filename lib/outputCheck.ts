@@ -38,20 +38,20 @@ export function checkOutput(markdown: string, opts: { redactionOn: boolean }): O
   }
 
   if (DASHES.test(trimmed)) {
-    warnings.push('Humanizer: em or en dashes found. Use periods, commas or parentheses.');
+    warnings.push('Writing check: em or en dashes found. Use periods, commas or parentheses.');
   }
 
   const stock = trimmed.match(STOCK_AI_WORDS);
   if (stock) {
-    warnings.push(`Humanizer: stock AI wording found ("${stock[0]}"). Use plainer words.`);
+    warnings.push(`Writing check: stock AI wording found ("${stock[0]}"). Use plainer words.`);
   }
 
   if (CHATBOT_RESIDUE.test(trimmed)) {
-    warnings.push('Humanizer: chatbot-style phrase found. Remove the wrapper.');
+    warnings.push('Writing check: chatbot-style phrase found. Remove the wrapper.');
   }
 
   if (/[“”‘’]/.test(trimmed)) {
-    warnings.push('Humanizer: curly quotes found. Use straight quotes.');
+    warnings.push('Writing check: curly quotes found. Use straight quotes.');
   }
 
   const fences = trimmed.match(/```/g)?.length ?? 0;
