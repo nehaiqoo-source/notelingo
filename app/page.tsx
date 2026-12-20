@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MarkdownView } from '@/components/MarkdownView';
 import { PipelinePane } from '@/components/PipelinePane';
 import { TranscriptPane } from '@/components/TranscriptPane';
@@ -43,6 +43,13 @@ const INITIAL_STATUS: Record<StageKey, StageStatus> = {
 };
 
 export default function Home() {
+  // Render the interactive workspace only after hydration so browser extensions that
+  // rewrite the SSR HTML (e.g. injecting bis_skin_checked) cannot cause hydration mismatches.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const [mode, setMode] = useState<InputMode>('mic');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pasteText, setPasteText] = useState('');
@@ -506,6 +513,17 @@ export default function Home() {
   const running = status.understand === 'running' || status.plan === 'running' || status.write === 'running';
   const canRun = hasContent(turns) && !running;
   const showPrintNote = printMode && status.write === 'done' && documentText.trim().length > 0;
+
+  if (!mounted) {
+    return (
+      <div suppressHydrationWarning className="studio-bg flex min-h-screen items-center justify-center">
+        <div className="flex items-center gap-3 text-mist">
+          <span className="h-9 w-9 animate-pulse rounded-2xl bg-gradient-to-br from-violet-glow to-cyan-glow opacity-80" />
+          <span className="text-sm font-medium tracking-tight">Loading NoteLingo…</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="studio-bg min-h-screen text-[#e8ecf5]">
